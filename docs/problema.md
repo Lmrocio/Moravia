@@ -53,7 +53,7 @@ Los siguientes perfiles son **arquetipos de diseño**, no personas entrevistadas
 
 ## 3. Investigación exploratoria
 
-Hablamos con personas de nuestro entorno sobre cómo se comunican en sus comunidades y qué les resultaría útil en una aplicación. Fueron conversaciones informales que nos sirvieron para orientar el diseño. Sus conclusiones se limitan a las personas consultadas.
+Mantuvimos conversaciones informales con personas de nuestro entorno sobre la comunicación en sus comunidades de vecinos y la utilidad de una aplicación como Moravía. Las aportaciones se recogieron de manera cualitativa, sin un cuestionario estructurado ni un recuento sistemático de participantes o respuestas. Por ello, los siguientes hallazgos resumen temas mencionados y no permiten calcular porcentajes ni generalizar los resultados a todas las comunidades.
 
 Las personas consultadas señalaron estas dificultades:
 
