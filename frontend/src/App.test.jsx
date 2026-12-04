@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import App from './App.jsx';
 
 vi.mock('qrcode.react', () => ({
@@ -51,7 +51,10 @@ it('permite acceder al formulario de inicio de sesión desde la portada', async 
 });
 
 it('muestra el error reutilizable y señala el campo de correo no válido', async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 401, json: async () => ({}) })));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => ({ ok: false, status: 401, json: async () => ({}) })),
+  );
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: 'Iniciar sesión' }));
   const email = screen.getByLabelText('Correo electrónico');
@@ -87,6 +90,99 @@ it('muestra el error de credenciales sin cerrar el modal de acceso', async () =>
     'Correo o contraseña incorrectos',
   );
   expect(screen.getByRole('dialog')).toBeTruthy();
+});
+
+it('inicia sesión con cookies y CSRF y muestra la comunidad', async () => {
+  const calls = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url, options = {}) => {
+      calls.push({ url, ...options });
+      if (url.endsWith('/api/auth/me')) return { ok: false, status: 401, json: async () => ({}) };
+      if (url.endsWith('/api/auth/csrf'))
+        return { ok: true, json: async () => ({ csrfToken: 'csrf-login' }) };
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          user: { name: 'Eva', role: 'resident', communityId: 'c', membershipStatus: 'validated' },
+        }),
+      };
+    }),
+  );
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Iniciar sesión' }));
+  fireEvent.change(screen.getByLabelText('Correo electrónico'), {
+    target: { value: 'eva@example.com' },
+  });
+  fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'clave-segura' } });
+  fireEvent.submit(screen.getByLabelText('Contraseña').closest('form'));
+  expect(await screen.findByRole('heading', { name: 'Panel de comunidad' })).toBeTruthy();
+  const login = calls.find((call) => call.url.endsWith('/api/auth/login'));
+  expect(login.credentials).toBe('include');
+  expect(login.headers['X-CSRF-Token']).toBeTruthy();
+  expect(JSON.parse(login.body)).toEqual({ email: 'eva@example.com', password: 'clave-segura' });
+});
+
+it('muestra un error comprensible si falla la conexión durante el acceso', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url) => {
+      if (url.endsWith('/api/auth/me')) return { ok: false, status: 401, json: async () => ({}) };
+      throw new TypeError('Failed to fetch');
+    }),
+  );
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Iniciar sesión' }));
+  fireEvent.change(screen.getByLabelText('Correo electrónico'), {
+    target: { value: 'eva@example.com' },
+  });
+  fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'clave-segura' } });
+  fireEvent.submit(screen.getByLabelText('Contraseña').closest('form'));
+  expect((await screen.findByRole('alert')).textContent).toContain(
+    'No se ha podido conectar con el servidor',
+  );
+  expect(screen.getByRole('dialog')).toBeTruthy();
+});
+
+it('mantiene el formulario durante el envío y permite cambiar de vista al terminar', async () => {
+  let finishLogin;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url) => {
+      if (url.endsWith('/api/auth/me')) return { ok: false, status: 401, json: async () => ({}) };
+      if (url.endsWith('/api/auth/csrf'))
+        return { ok: true, json: async () => ({ csrfToken: 'csrf' }) };
+      return new Promise((resolve) => {
+        finishLogin = resolve;
+      });
+    }),
+  );
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Iniciar sesión' }));
+  fireEvent.change(screen.getByLabelText('Correo electrónico'), {
+    target: { value: 'eva@example.com' },
+  });
+  fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'clave-segura' } });
+  fireEvent.submit(screen.getByLabelText('Contraseña').closest('form'));
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Un momento…' }).disabled).toBe(true),
+  );
+  expect(screen.getByRole('button', { name: 'Registrarse' }).disabled).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+  expect(screen.getByRole('dialog')).toBeTruthy();
+  finishLogin({
+    ok: false,
+    status: 401,
+    json: async () => ({ error: 'Credenciales incorrectas' }),
+  });
+  await screen.findByRole('alert');
+  fireEvent.click(screen.getByRole('button', { name: 'Registrarse' }));
+  expect(screen.getByRole('heading', { name: 'Crea tu cuenta' })).toBeTruthy();
+  fireEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Iniciar sesión' }),
+  );
+  expect(screen.getByRole('heading', { name: '¡Bienvenido de nuevo!' })).toBeTruthy();
 });
 
 it('registra la cuenta y muestra la bienvenida antes de crear la comunidad', async () => {

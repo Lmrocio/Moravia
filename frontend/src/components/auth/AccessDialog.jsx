@@ -117,15 +117,16 @@ export function AccessDialog({ initialMode, api, onSuccess, onClose }) {
   }
   return (
     <Modal
-      onClose={onClose}
+      onClose={() => !busy && onClose()}
       titleId="access-title"
       variant={`access-dialog--sheet ${register ? 'access-dialog--register' : ''}`}
     >
-      <DialogHeader onClose={onClose} />
+      <DialogHeader onClose={() => !busy && onClose()} />
       <div className="access-tabs" aria-label="Opciones de acceso">
         <button
           type="button"
           aria-pressed={!register}
+          disabled={busy}
           onClick={() => {
             setMode('login');
             setError('');
@@ -139,6 +140,7 @@ export function AccessDialog({ initialMode, api, onSuccess, onClose }) {
         <button
           type="button"
           aria-pressed={register}
+          disabled={busy}
           onClick={() => {
             setMode('register');
             setError('');

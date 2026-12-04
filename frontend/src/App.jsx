@@ -16,6 +16,9 @@ let csrfPromise;
 function csrfToken() {
   if (!csrfPromise) {
     csrfPromise = fetch(`${API_URL}/api/auth/csrf`, { credentials: 'include' })
+      .catch(() => {
+        throw new Error('No se ha podido conectar con el servidor.');
+      })
       .then((response) => {
         if (!response.ok) throw new Error('No se ha podido iniciar la solicitud.');
         return response.json();
@@ -41,6 +44,8 @@ async function api(path, { method = 'GET', body, csrfRetry = true } = {}) {
     headers,
     credentials: 'include',
     ...(body !== undefined && { body: JSON.stringify(body) }),
+  }).catch(() => {
+    throw new Error('No se ha podido conectar con el servidor.');
   });
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
@@ -278,6 +283,7 @@ export default function App() {
           onRegister={() => setAuthMode('register')}
           onInvite={() => setInvitation(true)}
         />
+        {error && <FormError>{error}</FormError>}
         {authMode && (
           <AccessDialog
             initialMode={authMode}
