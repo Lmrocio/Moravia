@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { demoApi } from './demo.js';
-import IncidentForm from './IncidentForm.jsx';
+import Incidents from './Incidents.jsx';
 import { Join, MembershipRequests } from './Membership.jsx';
 import { CookieNotice, getLegalPage, LegalLinks, LegalPage, PolicyAcceptance } from './Legal.jsx';
 import './styles.css';
@@ -32,12 +32,13 @@ async function api(path, { method = 'GET', body, csrfRetry = true } = {}) {
   if (method !== 'GET') {
     headers['X-CSRF-Token'] = await csrfToken();
   }
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const isFormData = body instanceof FormData;
+  if (body !== undefined && !isFormData) headers['Content-Type'] = 'application/json';
   const response = await fetch(`${API_URL}${path}`, {
     method,
     headers,
     credentials: 'include',
-    ...(body !== undefined && { body: JSON.stringify(body) }),
+    ...(body !== undefined && { body: isFormData ? body : JSON.stringify(body) }),
   });
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
@@ -559,7 +560,7 @@ export default function App() {
                   <h2>Tu comunidad</h2>
                   <p className="muted">Ya formas parte de una comunidad.</p>
                 </section>
-                {user.membershipStatus === 'validated' && <IncidentForm />}
+                {user.membershipStatus === 'validated' && <Incidents api={api} />}
               </>
             )}
           </>

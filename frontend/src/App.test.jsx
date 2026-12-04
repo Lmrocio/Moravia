@@ -85,11 +85,55 @@ it.each([
     await screen.findByRole('heading', {
       name: status === 'pending' ? 'Pendiente de validación' : 'Tu comunidad',
     });
-    expect(Boolean(screen.queryByRole('heading', { name: 'Comunicar una incidencia' }))).toBe(
-      visible,
-    );
+    expect(Boolean(screen.queryByRole('button', { name: 'Ver mis incidencias' }))).toBe(visible);
   },
 );
+
+it('abre el flujo de incidencias desde el panel y envía el formulario al servicio', async () => {
+  const fetchMock = vi.fn(async (url) => {
+    if (url.endsWith('/me')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          user: {
+            name: 'Eva',
+            role: 'resident',
+            communityId: 'c',
+            membershipStatus: 'validated',
+          },
+        }),
+      };
+    }
+    if (url.endsWith('/csrf'))
+      return { ok: true, status: 200, json: async () => ({ csrfToken: 'token' }) };
+    return {
+      ok: true,
+      status: 201,
+      json: async () => ({ ticket: { title: 'Fuga de agua', description: 'Fuga en el portal' } }),
+    };
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Ver mis incidencias' }));
+  expect(
+    screen.getByText('El listado estará disponible cuando se incorpore el servicio de consulta.'),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Comunicar incidencia' }));
+  fireEvent.change(screen.getByLabelText('Título de la incidencia'), {
+    target: { value: 'Fuga de agua' },
+  });
+  fireEvent.change(screen.getByLabelText('Categoría'), { target: { value: 'fontaneria' } });
+  fireEvent.change(screen.getByLabelText('Descripción'), {
+    target: { value: 'Fuga en el portal' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Enviar incidencia' }));
+  expect(await screen.findByText('Incidencia enviada correctamente.')).toBeTruthy();
+  const [, request] = fetchMock.mock.calls.find(([url]) => url.endsWith('/api/tickets'));
+  expect(request.body.get('category')).toBe('fontaneria');
+  expect(request.headers['Content-Type']).toBeUndefined();
+  expect(request.headers['X-CSRF-Token']).toBeTruthy();
+});
 
 it('crea una comunidad, muestra el QR y permite copiar, descargar y revocar', async () => {
   const joinUrl = 'https://moravia.example/unirse?token=abc';
