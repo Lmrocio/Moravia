@@ -11,6 +11,10 @@ Recogemos la normativa que tendría que cumplir Moravía para funcionar con comu
 - [2. Protección de datos](#2-protección-de-datos)
 - [3. Protocolo de derechos de los usuarios](#3-protocolo-de-derechos-de-los-usuarios)
 - [4. Cookies y almacenamiento](#4-cookies-y-almacenamiento)
+- [5. Accesibilidad web](#5-accesibilidad-web)
+- [6. Propiedad intelectual](#6-propiedad-intelectual)
+- [7. Páginas legales y plan de implementación](#7-páginas-legales-y-plan-de-implementación)
+- [8. Fuentes](#8-fuentes)
 
 
 ## 1. Normativa aplicable.
@@ -159,3 +163,125 @@ Si en el futuro añadimos analítica o cualquier cookie no técnica, cambiaremos
 ### 4.3. Riesgo pendiente con Google Fonts:
 
 `frontend/src/styles.css` carga DM Sans y DM Serif Display desde los servidores de Google. Cada visita envía así la dirección IP del usuario a Google, aunque no se cree ninguna cookie. Un tribunal de Múnich consideró ilícita esta transmisión sin consentimiento en una sentencia de enero de 2022. Las dos fuentes tienen licencia libre, así que las serviremos desde nuestro propio dominio y quitaremos el `@import`.
+
+
+## 5. Accesibilidad web.
+
+### 5.1. Criterios seleccionados:
+
+Tomamos como referencia **WCAG 2.1 nivel AA**. Muchos presidentes y vecinos son personas mayores, con más probabilidad de tener baja visión, menos precisión con el ratón o la pantalla táctil y menos costumbre de usar aplicaciones. Por eso damos prioridad a estos criterios:
+
+| Criterio | Nivel | Qué exige | Cómo lo aplicamos |
+| --- | --- | --- | --- |
+| 1.4.3 Contraste mínimo | AA | 4,5:1 para el texto normal y 3:1 para el texto grande. | Todos los textos informativos, incluidos los secundarios y las ayudas de los formularios. |
+| 1.4.11 Contraste no textual | AA | 3:1 para los bordes de los campos, los iconos y los indicadores de foco. | Bordes de los campos y anillo de foco. |
+| 1.4.4 Cambio de tamaño del texto | AA | El texto se puede ampliar al 200 % sin perder contenido. | Comprobaremos la aplicación con el zoom del navegador al 200 %. |
+| 1.4.10 Reajuste | AA | Sin desplazamiento horizontal con 320 px de ancho. | Diseño *mobile-first* con una columna en móvil. |
+| 1.4.12 Espaciado del texto | AA | El contenido no se corta si se aumenta el espaciado. | Interlineado de al menos 1,5 en los textos largos. |
+| 2.1.1 Teclado | A | Todo se puede usar con el teclado. | Usamos botones y enlaces nativos de HTML, sin `div` clicables. |
+| 2.4.7 Foco visible | AA | Siempre se ve qué elemento tiene el foco. | Un anillo de foco claro en campos, botones y enlaces. |
+| 1.3.1 Información y relaciones | A | La estructura se transmite con el código. | HTML semántico: `header`, `main`, `nav`, `article`, encabezados en orden y `label` en cada campo. |
+| 3.3.1 y 3.3.2 Errores y etiquetas | A | Etiquetas visibles y errores descritos con texto. | Mensajes en `role="alert"` que explican cómo corregir el dato. |
+| 1.1.1 Contenido no textual | A | Alternativa textual para las imágenes con significado. | El QR tiene el título «Código QR de invitación» y el enlace se muestra también como texto. |
+| 3.1.1 Idioma de la página | A | El idioma está declarado. | `<html lang="es">` en `frontend/index.html`. |
+| 4.1.2 Nombre, función y valor | A | Los controles tienen un nombre accesible. | `aria-label` en los botones que no se entienden solos, como «Aprobar a…» y «Denegar a…». |
+
+Además, aunque sean criterios de nivel AAA, nos fijamos un tamaño mínimo de **16 px** para el texto normal y **44 × 44 px** para los botones y enlaces táctiles (2.5.5).
+
+### 5.2. Estado actual y correcciones:
+
+Medimos el contraste de los colores de `frontend/src/styles.css` con la fórmula de las WCAG:
+
+| Uso | Colores | Contraste | Resultado |
+| --- | --- | --- | --- |
+| Texto principal | `#24352e` sobre `#f8f8f3` | 12,14:1 | Cumple |
+| Botón principal | `#ffffff` sobre `#476949` | 6,20:1 | Cumple |
+| Texto secundario (`.muted`) | `#748278` sobre `#ffffff` | 4,03:1 | No cumple |
+| Antetítulos (`.eyebrow`) | `#789163` sobre `#ffffff` | 3,48:1 | No cumple |
+| Ayudas de formulario (`.hint`) | `#89968c` sobre `#ffffff` | 3,09:1 | No cumple |
+| Texto de ejemplo de los campos | `#a6b0a4` sobre `#fbfcf9` | 2,18:1 | No cumple |
+| Anillo de foco de los campos | `#dce9d3` alrededor del campo | Muy bajo | No cumple |
+
+Correcciones previstas:
+
+- Oscurecer los cuatro textos que no llegan a 4,5:1.
+- Sustituir el anillo de foco por un contorno de al menos 3:1, también en botones y enlaces.
+- Subir los textos de 10 a 13 px (hay 13 reglas con esos tamaños) a un mínimo de 14 px, y el texto normal a 16 px.
+- Revisar la aplicación con el teclado, con un lector de pantalla (NVDA o VoiceOver) y con [WAVE](https://wave.webaim.org/) antes de la entrega.
+
+
+## 6. Propiedad intelectual.
+
+### 6.1. Nuestro código y nuestros diseños:
+
+El código, los diseños de Figma y la documentación son obra de los dos miembros del equipo, que compartimos sus derechos. Aún no hemos elegido una licencia para el repositorio. Sin licencia, nadie puede reutilizar el código sin nuestro permiso. Decidiremos antes de la entrega si lo publicamos con una licencia libre, como la MIT.
+
+Los iconos de `docs/assets` son SVG propios del repositorio y no incorporan imágenes ni recursos de terceros.
+
+### 6.2. Recursos de terceros:
+
+| Recurso | Uso | Licencia | Obligación |
+| --- | --- | --- | --- |
+| React, React DOM, Vite, Express, Mongoose, cookie-parser, cors, jsonwebtoken, Zod | Aplicación | MIT | Mantener el aviso de copyright, que ya va incluido en `node_modules`. |
+| bcryptjs | Hash de contraseñas | BSD-3-Clause | Mantener el aviso de copyright. |
+| dotenv | Configuración | BSD-2-Clause | Mantener el aviso de copyright. |
+| qrcode.react | Dibujo del QR | ISC | Mantener el aviso de copyright. |
+| Vitest, Supertest, mongodb-memory-server, Testing Library, jsdom | Pruebas, no se distribuyen | MIT | Ninguna adicional. |
+| DM Sans y DM Serif Display | Tipografías | SIL Open Font License 1.1 | Se pueden usar y alojar libremente. No se pueden vender por separado. |
+
+Hemos comprobado las licencias en el `package.json` de cada dependencia directa. Todas son licencias permisivas compatibles con un uso comercial.
+
+### 6.3. Contenido de los usuarios y servicios externos:
+
+- Los vecinos conservan los derechos sobre lo que escriben y las fotos que suben. Al publicarlo, permiten que Moravía lo muestre a los miembros de su comunidad. Los términos de uso deberán indicarlo.
+- Para las incidencias, los términos prohibirán subir contenido de terceros sin permiso. Además, el mecanismo de notificación del [Reglamento de Servicios Digitales](#1-normativa-aplicable) permitirá pedir la retirada de contenido ilícito.
+- Todavía no usamos APIs externas. Antes de integrar Cloudinary o Resend, revisaremos sus términos de servicio.
+
+
+## 7. Páginas legales y plan de implementación.
+
+### 7.1. Lo que ya está implementado:
+
+| Elemento | Dónde | Contenido |
+| --- | --- | --- |
+| Política de privacidad | [`/legal/privacidad`](../frontend/src/Legal.jsx) | Datos que guardamos, cómo se usan, derechos y aviso de demo académica. |
+| Política de cookies | [`/legal/cookies`](../frontend/src/Legal.jsx) | Cookies técnicas, qué hace el aviso y cómo borrar el almacenamiento. |
+| Términos de uso | [`/legal/terminos`](../frontend/src/Legal.jsx) | Uso de la demo, acceso a la comunidad, uso de la cuenta y alcance de Moravía. |
+| Aviso de cookies | `CookieNotice` en `frontend/src/Legal.jsx` | Se muestra en la primera visita y enlaza a la política de cookies. |
+| Casilla de aceptación | `PolicyAcceptance` y `acceptPolicies` en la API | Obligatoria en los dos registros, el normal y el de invitación. |
+| Exportación de datos | `GET /api/users/me/export` | Descarga `moravia-mis-datos-AAAA-MM-DD.json`. |
+| Baja de cuenta | `DELETE /api/users/me` | Anonimiza la cuenta tras confirmar la contraseña. |
+
+### 7.2. Lo que falta:
+
+| Tarea | Norma | Responsable | Prioridad |
+| --- | --- | --- | --- |
+| Completar la política de privacidad con el responsable, la base jurídica, los plazos de conservación, los proveedores y el contacto. | RGPD, art. 13 | Rocío | Alta |
+| Crear `/legal/aviso-legal` con los datos identificativos del titular. | LSSI, art. 10 | Rocío | Alta |
+| Servir las fuentes desde nuestro dominio. | RGPD | Rocío | Alta |
+| Corregir el contraste, el foco visible y los tamaños de texto. | WCAG 2.1 AA | Rocío | Alta |
+| Servir la aplicación por HTTPS con `COOKIE_SECURE=true`. | RGPD, art. 32 | Pablo | Alta |
+| Guardar la fecha y la versión de los textos aceptados en el registro. | RGPD, art. 7 | Pablo | Media |
+| Añadir `PATCH /api/users/me` para la rectificación. | RGPD, art. 16 | Pablo | Media |
+| Elegir regiones europeas en Atlas y Render y revisar los acuerdos de tratamiento de los proveedores. | RGPD, arts. 28 y 44 | Pablo | Media |
+| Añadir la edad mínima y la prohibición de datos sensibles en los términos de uso. | LOPDGDD, art. 7 | Rocío | Media |
+| Permitir notificar contenido ilícito en las incidencias. | Reglamento de Servicios Digitales, art. 16 | Pablo y Rocío | Con el módulo de incidencias |
+| Elegir la licencia del repositorio. | Ley de Propiedad Intelectual | Pablo y Rocío | Baja |
+
+
+## 8. Fuentes.
+
+- [Reglamento (UE) 2016/679, RGPD](https://eur-lex.europa.eu/legal-content/ES/TXT/?uri=CELEX:32016R0679)
+- [Ley Orgánica 3/2018, LOPDGDD](https://www.boe.es/buscar/act.php?id=BOE-A-2018-16673)
+- [Ley 34/2002, LSSI-CE](https://www.boe.es/buscar/act.php?id=BOE-A-2002-13758)
+- [Reglamento (UE) 2022/2065, de Servicios Digitales](https://eur-lex.europa.eu/eli/reg/2022/2065/oj/spa)
+- [Ley 49/1960, de Propiedad Horizontal](https://www.boe.es/buscar/act.php?id=BOE-A-1960-10906)
+- [Real Decreto Legislativo 1/1996, Ley de Propiedad Intelectual](https://www.boe.es/buscar/act.php?id=BOE-A-1996-8930)
+- [Ley 11/2023, de accesibilidad de determinados productos y servicios](https://www.boe.es/buscar/act.php?id=BOE-A-2023-11022)
+- [Real Decreto 1112/2018, de accesibilidad del sector público](https://www.boe.es/buscar/act.php?id=BOE-A-2018-12699)
+- [W3C, WCAG 2.1](https://www.w3.org/TR/WCAG21/) y [explicación del criterio 1.4.3](https://www.w3.org/WAI/WCAG21/Understanding/contrast-minimum)
+- [AEPD, guía sobre el uso de las cookies](https://www.aepd.es/guias/guia-cookies.pdf)
+- [AEPD, obligaciones de las comunidades de propietarios](https://www.aepd.es/preguntas-frecuentes/9-comunidades-de-propietarios/FAQ-0902-cuales-son-las-principales-obligaciones)
+- [AEPD, plazo para responder a los derechos](https://www.aepd.es/preguntas-frecuentes/1-tus-derechos/2-tus-derechos-de-proteccion-de-datos)
+- [AEPD, edad para consentir el tratamiento de datos](https://www.aepd.es/preguntas-frecuentes/10-menores-y-educacion/FAQ-1001-cual-es-la-edad-para-que-los-menores-puedan-prestar-consentimiento-para-tratar-sus-datos-personales)
+- [Comité Europeo de Protección de Datos, derechos de los interesados](https://www.edpb.europa.eu/sme/be-compliant/respect-individuals-rights_es)
