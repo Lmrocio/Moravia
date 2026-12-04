@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { demoApi } from './demo.js';
+import IncidentForm from './IncidentForm.jsx';
 import { Join, MembershipRequests } from './Membership.jsx';
 import { CookieNotice, getLegalPage, LegalLinks, LegalPage, PolicyAcceptance } from './Legal.jsx';
 import './styles.css';
@@ -553,10 +554,13 @@ export default function App() {
             ) : !user.communityId ? (
               <CreateCommunity onCreated={setUser} />
             ) : (
-              <section className="card">
-                <h2>Tu comunidad</h2>
-                <p className="muted">Ya formas parte de una comunidad.</p>
-              </section>
+              <>
+                <section className="card">
+                  <h2>Tu comunidad</h2>
+                  <p className="muted">Ya formas parte de una comunidad.</p>
+                </section>
+                {user.membershipStatus === 'validated' && <IncidentForm />}
+              </>
             )}
           </>
         ) : (

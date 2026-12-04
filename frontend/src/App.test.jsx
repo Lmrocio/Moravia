@@ -65,6 +65,32 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+it.each([
+  ['validated', true],
+  ['pending', false],
+])(
+  'muestra el formulario de incidencias según el estado de la vivienda: %s',
+  async (status, visible) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          user: { name: 'Eva', role: 'resident', communityId: 'c', membershipStatus: status },
+        }),
+      })),
+    );
+    render(<App />);
+    await screen.findByRole('heading', {
+      name: status === 'pending' ? 'Pendiente de validación' : 'Tu comunidad',
+    });
+    expect(Boolean(screen.queryByRole('heading', { name: 'Comunicar una incidencia' }))).toBe(
+      visible,
+    );
+  },
+);
+
 it('crea una comunidad, muestra el QR y permite copiar, descargar y revocar', async () => {
   const joinUrl = 'https://moravia.example/unirse?token=abc';
   const resident = { id: 'user', name: 'Pablo', role: 'resident', communityId: null };

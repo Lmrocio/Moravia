@@ -1,0 +1,117 @@
+.incident-card {
+  max-width: 720px;
+  margin-top: 24px;
+}
+.incident-description,
+.incident-photo p,
+.incident-unavailable,
+.incident-progress {
+  color: #485e50;
+  line-height: 1.5;
+  font-size: 14px;
+}
+.incident-form textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 110px;
+  padding: 13px 14px;
+  border: 1px solid #a1b2a1;
+  border-radius: 7px;
+  color: #263c31;
+  background: #fbfcf9;
+  font: inherit;
+}
+.incident-form :focus-visible {
+  outline: 3px solid #496f49;
+  outline-offset: 3px;
+}
+.incident-categories,
+.incident-photo {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.incident-categories legend,
+.incident-photo legend {
+  color: #34493c;
+  font-weight: 700;
+  font-size: 12px;
+  margin-bottom: 10px;
+}
+.incident-category-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.incident-category {
+  position: relative;
+  display: block;
+  cursor: pointer;
+}
+.incident-category input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.incident-category span {
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  padding: 8px;
+  border: 1px solid #a1b2a1;
+  border-radius: 7px;
+  text-align: center;
+}
+.incident-category input:checked + span {
+  background: #edf3e7;
+  border-color: #476949;
+  color: #263c31;
+}
+.incident-category input:focus-visible + span {
+  outline: 3px solid #496f49;
+  outline-offset: 3px;
+}
+.incident-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.incident-file {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+.incident-file input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.incident-file:focus-within {
+  outline: 3px solid #496f49;
+  outline-offset: 3px;
+}
+.incident-preview {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  margin-top: 16px;
+  overflow-wrap: anywhere;
+}
+.incident-preview img {
+  width: min(100%, 300px);
+  max-height: 220px;
+  object-fit: contain;
+  border-radius: 8px;
+}
+.incident-form button:disabled {
+  cursor: not-allowed;
+}
+@media (min-width: 700px) {
+  .incident-category-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
