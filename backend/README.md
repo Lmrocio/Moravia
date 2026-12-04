@@ -1,10 +1,11 @@
-# Moravía — Backend
+# Moravía — Backend.
 
 ![Backend](../docs/assets/backend.svg) [![Seguridad](../docs/assets/seguridad.svg)](#autenticación) [![Pruebas](../docs/assets/pruebas.svg)](#scripts)
 
 API REST de Moravía con Node.js, Express 5 y MongoDB (Mongoose 8).
 
-## Índice
+
+## Índice.
 
 - [Requisitos](#requisitos)
 - [Puesta en marcha](#puesta-en-marcha)
@@ -13,15 +14,18 @@ API REST de Moravía con Node.js, Express 5 y MongoDB (Mongoose 8).
 - [Autenticación](#autenticación)
 - [Comunidades e invitaciones](#comunidades-e-invitaciones)
 - [Datos personales (RGPD)](#datos-personales-rgpd)
+- [Incidencias y fotos](#incidencias-y-fotos)
 - [Estructura](#estructura)
 - [Modelos](#modelos)
 
-## Requisitos
+
+## Requisitos:
 
 - Node.js 22 o superior (recomendado 24 LTS)
 - Acceso al clúster de MongoDB Atlas del proyecto, con un usuario de base de datos y tu IP permitida en **Database & Network Access**
 
-## Puesta en marcha
+
+## Puesta en marcha:
 
 ```bash
 cd backend
@@ -44,7 +48,8 @@ npm run dev            # arranca la API con recarga automática
 
 La API queda en `http://localhost:4000`. `GET /api/health` devuelve `200` si la base de datos está conectada y `503` si no lo está.
 
-## Variables de entorno
+
+## Variables de entorno:
 
 | Variable | Por defecto | Descripción |
 | --- | --- | --- |
@@ -57,8 +62,11 @@ La API queda en `http://localhost:4000`. `GET /api/health` devuelve `200` si la 
 | `CLIENT_ORIGIN` | `http://localhost:5173` | URL del frontend autorizada por CORS. |
 | `COOKIE_SAMESITE` | `lax` | `lax` en local; `none` si frontend y API están en dominios distintos. |
 | `COOKIE_SECURE` | `true` en producción | Cookies solo por HTTPS. Obligatorio con `COOKIE_SAMESITE=none`. |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | — | Credenciales de Cloudinary. Si falta alguna, la subida de fotos queda desactivada. |
+| `IMAGE_URL_TTL_SECONDS` | `300` | Segundos que dura la URL firmada de una foto (entre 30 y 3600). |
 
-## Scripts
+
+## Scripts:
 
 | Script | Qué hace |
 | --- | --- |
@@ -67,7 +75,8 @@ La API queda en `http://localhost:4000`. `GET /api/health` devuelve `200` si la 
 | `npm run db:check` | Crea un usuario y una comunidad de prueba en Atlas, los lee y los borra. |
 | `npm test` | Ejecuta los tests con una MongoDB en memoria (no toca Atlas). |
 
-## Autenticación
+
+## Autenticación:
 
 La sesión es un **JWT guardado en una cookie `HttpOnly`** (`moravia_token`): el JavaScript del navegador no puede leerla. Las peticiones que modifican datos (`POST`, `PUT`, `PATCH`, `DELETE`) requieren además un **token CSRF** en la cabecera `X-CSRF-Token`.
 
@@ -89,7 +98,8 @@ Flujo desde el frontend (con `fetch` o Axios, siempre con `credentials: 'include
 
 Los errores contienen `{ "error": "mensaje" }` y pueden incluir `details` en errores de validación. Si el token CSRF falta o no es válido, la respuesta es `403` e incluye `"code": "CSRF_INVALID"`; el cliente puede renovar el token y reintentar la petición.
 
-## Comunidades e invitaciones
+
+## Comunidades e invitaciones:
 
 Todas estas rutas requieren la cabecera `X-CSRF-Token`. La validación de una invitación es pública y el resto requiere una sesión.
 
@@ -121,7 +131,8 @@ Crea `Bajo A`, `Bajo B` y de `1º A` a `4º D` (18 viviendas). `floors` va de 0 
 
 Tanto la validación inicial como el registro comprueban el hash y `expiresAt`, ya que el borrado por TTL puede retrasarse. La vivienda se reserva desde que se presenta la solicitud. Aprobar confirma la vinculación y denegar libera la vivienda y conserva la cuenta con estado `rejected`.
 
-## Datos personales (RGPD)
+
+## Datos personales (RGPD):
 
 | Método | Ruta | Descripción |
 | --- | --- | --- |
@@ -138,11 +149,30 @@ Las rutas `DELETE` y `POST` requieren la cabecera `X-CSRF-Token`.
 - Si hay vecinos validados, recibe `409`: primero debe transferir la presidencia.
 - Si no hay vecinos validados, se revoca la invitación y se cancelan las solicitudes pendientes sin borrar las cuentas que las presentaron. La comunidad y sus viviendas se conservan si tienen historial de incidencias. En ese caso se marca la comunidad con `archivedAt`. Si no hay historial, se borran.
 
-La exportación incluye las incidencias presentadas por el usuario y su conversación. Si el usuario escribió en una incidencia ajena, solo se incluyen sus propios mensajes de esa incidencia. El modelo `Ticket` se comparte con el futuro módulo de incidencias, que añadirá sus rutas de creación y gestión.
+La exportación incluye las incidencias presentadas por el usuario y su conversación. Si el usuario escribió en una incidencia ajena, solo se incluyen sus propios mensajes de esa incidencia. El modelo `Ticket` es el mismo que usan las rutas de [incidencias](#incidencias-y-fotos).
 
 La baja y la creación de una comunidad se ejecutan en transacciones: si coinciden en el tiempo, nunca queda una comunidad cuyo presidente ha eliminado su cuenta.
 
-## Estructura
+
+## Incidencias y fotos:
+
+| Método | Ruta | Quién | Descripción |
+| --- | --- | --- | --- |
+| `POST` | `/api/tickets` | Vecino validado o presidente | Crea una incidencia en su comunidad con `title`, `description`, `category` y una foto opcional en el campo `image`. `201`, `400`, `401`, `403`, `413`, `415`, `503`. |
+| `GET` | `/api/tickets/:id/image` | Autor o presidente de la comunidad | Devuelve `{ url, expiresAt }` con una URL firmada y temporal de la foto. `200`, `401`, `403`, `404`, `503`. |
+
+El `POST` requiere la cabecera `X-CSRF-Token`. Sin foto se puede enviar como JSON; con foto, como `multipart/form-data`. Las categorías son `ascensor`, `electricidad`, `fontaneria`, `limpieza`, `zonas_comunes`, `seguridad` y `otros`. Toda incidencia nueva empieza en estado `pendiente` (los otros son `en_tramite` y `resuelta`), aunque el cliente envíe otro.
+
+**Validación de la foto.** Solo se admite una imagen JPEG, PNG o WebP de hasta 5 MB. El servidor comprueba el tipo real leyendo los primeros bytes del archivo, no solo el `Content-Type` que envía el navegador. Un archivo mayor devuelve `413` y uno de otro tipo, `415`. La foto se procesa en memoria y nunca se guarda en el disco del servidor.
+
+**Privacidad de las fotos.** Se suben a Cloudinary como JPEG con el tipo de entrega `authenticated` y un nombre aleatorio. Cloudinary no entrega esas imágenes sin una firma válida. Para verlas, la API genera con `private_download_url` una URL firmada que caduca a los `IMAGE_URL_TTL_SECONDS` segundos, y solo se la da al autor y al presidente. La respuesta lleva `Cache-Control: no-store`. Si el ticket no llega a guardarse, la foto se borra de Cloudinary.
+
+Esta protección funciona en el plan gratuito de Cloudinary. Si la API arranca sin credenciales de Cloudinary, la subida queda desactivada: una incidencia con foto devuelve `503` y sin foto se crea con normalidad.
+
+**Comprobación manual del acceso privado.** Con las credenciales en `.env`, crea una incidencia con foto y copia su `imageId`. Al abrir `https://res.cloudinary.com/<CLOUDINARY_CLOUD_NAME>/image/authenticated/<imageId>.jpg` sin firma, Cloudinary responde `401` y no muestra la imagen. La URL de `GET /api/tickets/:id/image` sí la muestra, pero deja de funcionar cuando pasa su plazo.
+
+
+## Estructura:
 
 ```
 backend/
@@ -150,19 +180,20 @@ backend/
 ├── src/
 │   ├── app.js                 # aplicación Express (middlewares y rutas)
 │   ├── server.js              # conexión a la base de datos y arranque
-│   ├── config/                # variables de entorno y conexión a MongoDB
+│   ├── config/                # variables de entorno, conexión a MongoDB y Cloudinary
 │   ├── controllers/           # lógica de cada endpoint
-│   ├── middlewares/           # validación, errores, sesión y CSRF
-│   ├── models/                # esquemas de Mongoose (User, Community, Dwelling, Invitation)
+│   ├── middlewares/           # validación, errores, sesión, CSRF y subida de fotos
+│   ├── models/                # esquemas de Mongoose (User, Community, Dwelling, Invitation, Ticket)
 │   ├── routes/                # definición de rutas
-│   ├── utils/                 # contraseñas, JWT, cookies, tokens, viviendas y AppError
+│   ├── utils/                 # contraseñas, JWT, cookies, tokens, viviendas, imágenes y AppError
 │   └── validators/            # esquemas de Zod para validar peticiones
 └── tests/                     # tests con Vitest, Supertest y mongodb-memory-server
 ```
 
-## Modelos
+## Modelos:
 
 - **User:** `name`, `email` (único y en minúsculas), `passwordHash` (no se devuelve nunca), `role` (`president` | `resident`), `communityId` y `dwellingId`, `membershipStatus` (`none` | `pending` | `validated` | `rejected`) y `deletedAt` (fecha de eliminación de la cuenta o null). Cada vivienda puede estar vinculada a una sola cuenta.
 - **Community:** `name`, `address`, `presidentId`.
 - **Dwelling:** `communityId`, `floor` (0 = planta baja), `door`, `label` (`Bajo A`, `1º B`…). Índice único `(communityId, label)`.
 - **Invitation:** `communityId` (única por comunidad), `tokenHash` (SHA-256), `createdBy`, `expiresAt` (índice TTL).
+- **Ticket:** `communityId`, `authorId`, `title`, `description`, `category`, `status` (`pendiente` | `en_tramite` | `resuelta`), `imageId` (public_id de la foto en Cloudinary o null) y `messages` (`authorId`, `body`, `createdAt`). Índices por comunidad y estado, por autor y por autor de los mensajes.
