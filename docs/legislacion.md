@@ -10,6 +10,7 @@ Recogemos la normativa que tendría que cumplir Moravía para funcionar con comu
 - [1. Normativa aplicable](#1-normativa-aplicable)
 - [2. Protección de datos](#2-protección-de-datos)
 - [3. Protocolo de derechos de los usuarios](#3-protocolo-de-derechos-de-los-usuarios)
+- [4. Cookies y almacenamiento](#4-cookies-y-almacenamiento)
 
 
 ## 1. Normativa aplicable.
@@ -134,3 +135,27 @@ Las solicitudes desde la aplicación se resuelven al momento y no hace falta reg
 - **Presidente con vecinos:** debe ceder antes la presidencia a un vecino validado con `POST /api/users/me/presidency/transfer`.
 - **Presidente sin vecinos validados:** se borra la invitación y se cancelan las solicitudes pendientes. Si la comunidad tiene incidencias, se archiva para conservar el historial; si no, se borran la comunidad y sus viviendas.
 - **Incidencias:** se conservan en el historial de la comunidad, pero dejan de estar asociadas a una persona identificable.
+
+
+## 4. Cookies y almacenamiento.
+
+### 4.1. Inventario:
+
+| Nombre | Tipo | Para qué sirve | Cuándo se crea | Duración | ¿Necesita consentimiento? |
+| --- | --- | --- | --- | --- | --- |
+| `moravia_token` | Cookie propia, `HttpOnly` | Mantiene la sesión iniciada. | Al iniciar sesión o crear una cuenta. | 24 horas o hasta cerrar sesión. | No, es técnica. |
+| `moravia_csrf` | Cookie propia, `HttpOnly` | Protege las operaciones que cambian datos. | Cuando el navegador pide un token en `GET /api/auth/csrf`, incluso antes del alta. | 24 horas o hasta pedir otro token. | No, es técnica. |
+| `moravia-cookie-notice` | `localStorage` | Recuerda que la persona ya vio el aviso de cookies. | Al pulsar «Aceptar técnicas». | Hasta que se borre el almacenamiento del navegador. | No, guarda una preferencia pedida por el usuario. |
+| Invitación de prueba | `sessionStorage` | Conserva la invitación durante la demo. | Al usar la demo sin servidor. | Hasta cerrar la pestaña. | No, es técnica. |
+
+La API establece las dos cookies con la ruta `/` y los ajustes `COOKIE_SECURE` y `COOKIE_SAMESITE`. La duración se configura con `JWT_EXPIRES_IN_HOURS`. Moravía **no usa cookies de publicidad ni de analítica**.
+
+### 4.2. Por qué no pedimos consentimiento:
+
+La LSSI obliga a informar y pedir consentimiento antes de usar cookies (art. 22.2), pero excluye las técnicas, como las que mantienen la sesión o protegen un formulario ([AEPD, guía sobre el uso de las cookies](https://www.aepd.es/guias/guia-cookies.pdf)). Todas las cookies de Moravía son de ese tipo. Por eso el aviso solo informa y su botón no activa nada nuevo. No ofrecemos «Rechazar» porque no hay cookies opcionales que rechazar.
+
+Si en el futuro añadimos analítica o cualquier cookie no técnica, cambiaremos el aviso: no la cargaremos hasta que el usuario la acepte, y rechazar será tan fácil como aceptar.
+
+### 4.3. Riesgo pendiente con Google Fonts:
+
+`frontend/src/styles.css` carga DM Sans y DM Serif Display desde los servidores de Google. Cada visita envía así la dirección IP del usuario a Google, aunque no se cree ninguna cookie. Un tribunal de Múnich consideró ilícita esta transmisión sin consentimiento en una sentencia de enero de 2022. Las dos fuentes tienen licencia libre, así que las serviremos desde nuestro propio dominio y quitaremos el `@import`.
