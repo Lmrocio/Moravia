@@ -14,6 +14,7 @@ body {
   min-width: 320px;
 }
 .demo-banner {
+  margin: 0;
   background: #eaf0db;
   color: #405a37;
   text-align: center;
@@ -22,7 +23,8 @@ body {
   line-height: 1.5;
 }
 button,
-input {
+input,
+select {
   font: inherit;
 }
 button {
@@ -167,7 +169,8 @@ label {
   font-weight: 700;
   font-size: 12px;
 }
-input {
+input,
+select {
   width: 100%;
   min-width: 0;
   background: #fbfcf9;
@@ -179,7 +182,8 @@ input {
   font-size: 14px;
   font-weight: 400;
 }
-input:focus {
+input:focus,
+select:focus {
   border-color: #799668;
   box-shadow: 0 0 0 3px #dce9d3;
 }
@@ -372,4 +376,81 @@ footer span {
   .role {
     white-space: nowrap;
   }
+}
+.membership-card {
+  margin-bottom: 20px;
+}
+
+.membership-list {
+  list-style: none;
+  padding: 0;
+}
+
+.membership-list li {
+  padding: 14px 0;
+  border-bottom: 1px solid #e8ede5;
+}
+.legal-page {
+  max-width: 740px;
+  margin: 0 auto;
+  line-height: 1.6;
+}
+
+.legal-page h2 {
+  font-size: 1.3rem;
+}
+
+.legal-links,
+.cookie-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+}
+
+.legal-links {
+  margin-top: 12px;
+}
+
+.cookie-notice {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px clamp(16px, 5vw, 64px);
+  background: #fff;
+  color: #25362d;
+  border-top: 1px solid #e8ede5;
+  box-shadow: 0 -3px 14px #25362d1a;
+}
+
+.cookie-notice h2,
+.cookie-notice p {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.policy-acceptance {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.policy-acceptance input {
+  width: auto;
+}
+
+.policy-acceptance label {
+  display: block;
+}
+
+.legal-links a,
+.cookie-actions a,
+.policy-acceptance a {
+  color: #315d47;
 }

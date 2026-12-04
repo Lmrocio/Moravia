@@ -63,7 +63,7 @@ export async function createCommunity(req, res) {
   res.status(201).json({ community, dwellings, user });
 }
 
-async function getPresidentCommunity(req) {
+export async function getPresidentCommunity(req) {
   const { id } = req.params;
   if (!mongoose.isValidObjectId(id)) {
     throw new AppError(404, 'Comunidad no encontrada');
@@ -75,26 +75,28 @@ async function getPresidentCommunity(req) {
   }
 
   const isPresident =
-    req.user.role === ROLES.PRESIDENT && community.presidentId.equals(req.user._id);
+    req.user.role === ROLES.PRESIDENT &&
+    req.user.communityId?.equals(community._id) &&
+    community.presidentId.equals(req.user._id);
   if (!isPresident) {
-    throw new AppError(403, 'Solo el presidente de la comunidad puede gestionar invitaciones');
+    throw new AppError(403, 'Solo el presidente de la comunidad puede realizar esta acción');
   }
 
   return community;
 }
 
-async function updatePresidentInvitation(req, update) {
+export async function updateAsPresident(req, update) {
   const community = await getPresidentCommunity(req);
 
   await mongoose.connection.transaction(async (session) => {
-    // La escritura en la comunidad coordina la invitación con la baja y el traspaso.
+    // Coordina la operación con la baja y el traspaso de presidencia.
     const activeCommunity = await Community.updateOne(
       { _id: community._id, presidentId: req.user._id, archivedAt: null },
       { $currentDate: { updatedAt: true } },
       { session, timestamps: false },
     );
     if (!activeCommunity.matchedCount) {
-      throw new AppError(403, 'Solo el presidente de la comunidad puede gestionar invitaciones');
+      throw new AppError(403, 'Solo el presidente de la comunidad puede realizar esta acción');
     }
 
     await update(community._id, session);
@@ -108,7 +110,7 @@ export async function createInvitation(req, res) {
   const joinUrl = new URL('/unirse', env.CLIENT_ORIGIN);
   joinUrl.searchParams.set('token', token);
 
-  await updatePresidentInvitation(req, (communityId, session) =>
+  await updateAsPresident(req, (communityId, session) =>
     Invitation.findOneAndUpdate(
       { communityId },
       { tokenHash: hashToken(token), expiresAt, createdBy: req.user._id },
@@ -128,7 +130,7 @@ export async function createInvitation(req, res) {
 
 // La revocación es idempotente: no revela si ya existía una invitación.
 export async function revokeInvitation(req, res) {
-  await updatePresidentInvitation(req, (communityId, session) =>
+  await updateAsPresident(req, (communityId, session) =>
     Invitation.deleteOne({ communityId }, { session }),
   );
   res.status(204).end();
