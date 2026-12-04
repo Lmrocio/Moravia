@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { QRCodeCanvas } from 'qrcode.react';
+import CommunityNotices from './CommunityNotices.jsx';
 import { demoApi } from './demo.js';
 import { Join, MembershipRequests } from './Membership.jsx';
 import { CookieNotice, getLegalPage, LegalLinks, LegalPage, PolicyAcceptance } from './Legal.jsx';
@@ -558,6 +559,11 @@ export default function App() {
                 <p className="muted">Ya formas parte de una comunidad.</p>
               </section>
             )}
+            {!DEMO &&
+              user.communityId &&
+              (user.role === 'president' || user.membershipStatus === 'validated') && (
+                <CommunityNotices api={api} user={user} />
+              )}
           </>
         ) : (
           <Auth onLogin={setUser} />

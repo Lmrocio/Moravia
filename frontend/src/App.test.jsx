@@ -65,6 +65,32 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+it.each([
+  ['validated', true],
+  ['pending', false],
+])('muestra el tablón solo al vecino validado: %s', async (membershipStatus, visible) => {
+  const fetchMock = vi.fn(async (url) => ({
+    ok: true,
+    status: 200,
+    json: async () =>
+      url.endsWith('/me')
+        ? { user: { name: 'Eva', role: 'resident', communityId: 'c', membershipStatus } }
+        : { notices: [] },
+  }));
+  vi.stubGlobal('fetch', fetchMock);
+  render(<App />);
+  await screen.findByRole('heading', {
+    name: membershipStatus === 'pending' ? 'Pendiente de validación' : 'Tu comunidad',
+  });
+  if (visible) {
+    expect(await screen.findByRole('heading', { name: 'Tablón de avisos' })).toBeTruthy();
+    await screen.findByText('Todavía no hay avisos');
+  } else {
+    expect(screen.queryByRole('heading', { name: 'Tablón de avisos' })).toBeNull();
+    expect(fetchMock.mock.calls.some(([url]) => url.endsWith('/api/notices'))).toBe(false);
+  }
+});
+
 it('crea una comunidad, muestra el QR y permite copiar, descargar y revocar', async () => {
   const joinUrl = 'https://moravia.example/unirse?token=abc';
   const resident = { id: 'user', name: 'Pablo', role: 'resident', communityId: null };
