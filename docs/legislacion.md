@@ -1,10 +1,136 @@
-# Cookies y almacenamiento de Moravía
+# Marco legal de Moravía.
 
-| Cookie | Para qué sirve | Cuándo se crea | Cuánto dura por defecto |
+![Seguridad](assets/seguridad.svg) [![Backend](assets/backend.svg)](../backend/README.md#datos-personales-rgpd)
+
+Recogemos la normativa que tendría que cumplir Moravía para funcionar con comunidades reales, qué nos exige cada norma y cómo lo resolvemos en el código. La entrega es una demo académica con datos ficticios, pero hacemos el análisis como si fuéramos a lanzar el [piloto con diez comunidades](financiacion.md). Consultamos las fuentes el 4 de diciembre de 2026. No somos juristas: antes de abrir el servicio a comunidades reales, pediríamos una revisión profesional.
+
+
+## Índice.
+
+- [1. Normativa aplicable](#1-normativa-aplicable)
+- [2. Protección de datos](#2-protección-de-datos)
+- [3. Protocolo de derechos de los usuarios](#3-protocolo-de-derechos-de-los-usuarios)
+
+
+## 1. Normativa aplicable.
+
+Moravía guarda datos personales de los vecinos, se ofrece a través de una web y aloja contenido que escriben los usuarios, como las incidencias. Por eso nos afectan las normas de protección de datos, de servicios de la sociedad de la información, de accesibilidad y de propiedad intelectual.
+
+| Norma | Por qué nos afecta | Qué nos exige | Aplicación en Moravía | Estado |
+| --- | --- | --- | --- | --- |
+| [RGPD](https://eur-lex.europa.eu/legal-content/ES/TXT/?uri=CELEX:32016R0679) (Reglamento UE 2016/679) | Tratamos nombre, correo, vivienda y comunidad de personas físicas. | Base jurídica, información transparente, derechos de los interesados, minimización y seguridad. | Política de privacidad, exportación en JSON, baja con anonimización y contraseñas con bcrypt. Detalle en la [sección 2](#2-protección-de-datos). | Parcial |
+| [LOPDGDD](https://www.boe.es/buscar/act.php?id=BOE-A-2018-16673) (Ley Orgánica 3/2018) | Adapta el RGPD en España. | Edad mínima de 14 años para consentir y deber de confidencialidad. | Fijaremos una edad mínima en los términos de uso. | Pendiente |
+| [LSSI-CE](https://www.boe.es/buscar/act.php?id=BOE-A-2002-13758) (Ley 34/2002) | Moravía es un servicio de la sociedad de la información. | Datos identificativos del titular (art. 10), información sobre cookies (art. 22.2) y responsabilidad por contenidos alojados (art. 16). | Política de cookies y aviso de cookies. Falta el aviso legal con los datos del titular. | Parcial |
+| [Reglamento de Servicios Digitales](https://eur-lex.europa.eu/eli/reg/2022/2065/oj/spa) (Reglamento UE 2022/2065) | Alojamos incidencias y mensajes escritos por los vecinos. | Un mecanismo para notificar contenido ilícito y retirarlo con diligencia (arts. 16 y 17). | Lo añadiremos con el módulo de incidencias. | Pendiente |
+| [Ley de Propiedad Horizontal](https://www.boe.es/buscar/act.php?id=BOE-A-1960-10906) (Ley 49/1960) | Regula cómo toma acuerdos una comunidad de propietarios. | Los acuerdos se adoptan en junta de propietarios. | Las consultas de Moravía son orientativas y no sustituyen a la junta. Lo indican los términos de uso. | Cumplido |
+| [WCAG 2.1](https://www.w3.org/TR/WCAG21/) (nivel AA) | Es la referencia técnica de accesibilidad web. Muchos de nuestros usuarios serán personas mayores. | Contenido perceptible, operable, comprensible y robusto. | Criterios seleccionados y estado actual en la [sección 5](#5-accesibilidad-web). | Parcial |
+| [Ley 11/2023](https://www.boe.es/buscar/act.php?id=BOE-A-2023-11022) (accesibilidad de productos y servicios) | Transpone la Directiva europea de accesibilidad. | Requisitos de accesibilidad para determinados servicios, como el comercio electrónico. | Como microempresa estaríamos exentos, pero seguimos WCAG 2.1 AA de forma voluntaria. | No obligatoria |
+| [Ley de Propiedad Intelectual](https://www.boe.es/buscar/act.php?id=BOE-A-1996-8930) (Real Decreto Legislativo 1/1996) | Protege nuestro código y los recursos de terceros que usamos. | Respetar las licencias de librerías, fuentes e imágenes. | Inventario de licencias en la [sección 6](#6-propiedad-intelectual). | Parcial |
+
+**Normas que hemos descartado:**
+
+- **[Real Decreto 1112/2018](https://www.boe.es/buscar/act.php?id=BOE-A-2018-12699):** se aplica a las webs y aplicaciones del sector público, y Moravía es un servicio privado.
+- **PCI-DSS y normativa de pagos:** el MVP no cobra a través de la aplicación.
+- **Normativa de datos de salud:** no pedimos datos de salud. Como las incidencias son texto libre, los términos de uso pedirán no incluir datos sensibles.
+- **Inscripción de ficheros en la AEPD:** el RGPD eliminó esa obligación. En su lugar se lleva un registro de actividades de tratamiento ([sección 2.2](#22-registro-de-actividades-de-tratamiento)).
+- **Permisos o licencias para operar:** la LSSI no exige autorización previa para prestar servicios de la sociedad de la información.
+
+
+## 2. Protección de datos.
+
+### 2.1. Quién es responsable de los datos:
+
+La AEPD considera que **la comunidad de propietarios es la responsable** del tratamiento de los datos de los vecinos, y que quien le presta un servicio de gestión actúa como **encargado** ([AEPD, comunidades de propietarios](https://www.aepd.es/preguntas-frecuentes/9-comunidades-de-propietarios/FAQ-0902-cuales-son-las-principales-obligaciones)). Aplicado a Moravía:
+
+| Situación | Responsable | Encargado | Consecuencia práctica |
 | --- | --- | --- | --- |
-| `moravia_token` | Mantiene la sesión iniciada. | Al iniciar sesión o crear una cuenta. | 24 horas o hasta que cierres sesión. |
-| `moravia_csrf` | Protege las operaciones que cambian datos. | Cuando el navegador pide un token en `GET /api/auth/csrf`, incluso antes del alta. | 24 horas o hasta que pidas otro token. |
+| Demo académica | El equipo de Moravía | — | Atendemos directamente cualquier solicitud sobre los datos de prueba. |
+| Servicio con comunidades reales | Cada comunidad, representada por su presidente | Moravía | Firmaríamos con cada comunidad un contrato de encargo de tratamiento (art. 28 RGPD). |
+| Cuentas de usuario antes de unirse a una comunidad | Moravía | — | Somos responsables de las cuentas que todavía no pertenecen a ninguna comunidad. |
 
-La API establece ambas cookies. Usa `HttpOnly`, la ruta `/` y los ajustes `COOKIE_SECURE` y `COOKIE_SAMESITE`. La duración se configura con `JWT_EXPIRES_IN_HOURS`. Moravía no usa cookies de publicidad ni de analítica.
+El RGPD solo exige un Delegado de Protección de Datos cuando hay observación sistemática a gran escala o datos sensibles a gran escala (art. 37). Moravía no cumple esos supuestos, así que no designaríamos uno, pero sí publicaríamos un correo de contacto para cuestiones de privacidad.
 
-Cuando pulsas «Aceptar técnicas», el navegador guarda tu preferencia en `localStorage` con la clave `moravia-cookie-notice`. Así recuerda que ya viste el aviso. En la demo, `sessionStorage` guarda la invitación de prueba.
+### 2.2. Registro de actividades de tratamiento
+
+| Tratamiento | Datos | Base jurídica | Conservación |
+| --- | --- | --- | --- |
+| Cuenta de usuario | Nombre, correo y hash de la contraseña. | Ejecución del contrato de uso (art. 6.1.b RGPD). | Mientras la cuenta esté activa. Al darse de baja, se anonimiza. |
+| Pertenencia a una comunidad | Comunidad, vivienda, rol y estado de la solicitud. | Ejecución del contrato y gestión de la comunidad. | Mientras la persona pertenezca a la comunidad. Si el presidente rechaza la solicitud, se desvinculan la comunidad y la vivienda. |
+| Invitaciones | Hash SHA-256 del token, comunidad, autor y caducidad. | Interés legítimo de la comunidad en incorporar vecinos. | 48 horas. Un índice TTL de MongoDB las borra al caducar. |
+| Incidencias y mensajes | Título, descripción, categoría, estado, mensajes y, más adelante, una foto. | Gestión de la comunidad. | Mientras exista la comunidad. Si el autor se da de baja, se conservan sin sus datos identificativos. |
+| Sesión y protección CSRF | Identificador del usuario dentro del token firmado. | Necesario para prestar el servicio. | 24 horas o hasta cerrar sesión. |
+
+Moravía no guarda direcciones IP ni registros de acceso propios. Los proveedores de alojamiento sí reciben la IP para poder servir las peticiones.
+
+
+### 2.3. Medidas de seguridad:
+
+El artículo 32 del RGPD pide medidas adecuadas al riesgo. Estas son las que ya tenemos en la API:
+
+- **Contraseñas:** se guardan con bcrypt (12 rondas por defecto) y nunca se devuelven en las respuestas. Limitamos la contraseña a 72 bytes, que es lo máximo que bcrypt tiene en cuenta.
+- **Sesión:** un JWT firmado en una cookie `HttpOnly`, que JavaScript no puede leer. La cookie se marca `Secure` en producción.
+- **CSRF:** cada operación que cambia datos necesita el token de la cabecera `X-CSRF-Token`.
+- **Inicio de sesión:** la respuesta tarda lo mismo exista o no el correo, para no revelar qué cuentas están registradas.
+- **Validación:** todas las entradas pasan por esquemas Zod antes de llegar a la base de datos.
+- **Integridad:** la baja, el traspaso de presidencia y la creación de comunidades se hacen en transacciones de MongoDB.
+- **Secretos:** las credenciales están en `.env`, que no se sube al repositorio, y la API no arranca si `JWT_SECRET` tiene menos de 32 caracteres.
+- **Base de datos:** Atlas solo acepta conexiones desde las IP autorizadas.
+
+Queda pendiente servir la aplicación por **HTTPS** en el despliegue ([#4](https://github.com/Lmrocio/Moravia/issues/4)). Si hubiera una brecha de seguridad, la notificaríamos a la autoridad de control en un máximo de 72 horas (art. 33 RGPD) o, como encargados, avisaríamos sin dilación a la comunidad responsable.
+
+
+### 2.4. Proveedores con acceso a los datos:
+
+| Proveedor | Uso | Datos a los que accede | Qué haremos antes del piloto |
+| --- | --- | --- | --- |
+| MongoDB Atlas | Base de datos | Todos los datos de la aplicación. | Elegir una región de la Unión Europea y aceptar su acuerdo de tratamiento de datos. |
+| Render | API | Peticiones a la API y direcciones IP. | Elegir una región europea y revisar su acuerdo de tratamiento de datos. |
+| Vercel | Frontend | Direcciones IP de quienes visitan la web. | Revisar su acuerdo de tratamiento de datos. |
+| Cloudinary (previsto) | Fotos de incidencias | Imágenes subidas por los vecinos. | Comprobar que solo puedan abrirlas las personas con acceso a la incidencia. |
+| Resend (previsto) | Correo transaccional | Correo y nombre del destinatario. | Revisar su acuerdo de tratamiento de datos. |
+| Google Fonts | Tipografías | Dirección IP del visitante. | Dejar de usarlo y servir las fuentes desde nuestro dominio ([sección 4](#4-cookies-y-almacenamiento)). |
+
+Si alguno de estos proveedores trata datos fuera del Espacio Económico Europeo, comprobaremos la garantía que usa para la transferencia internacional (capítulo V del RGPD) y la indicaremos en la política de privacidad.
+
+
+### 2.5. Aceptación de las políticas y menores:
+
+El formulario de registro incluye una casilla obligatoria para aceptar los términos y confirmar la lectura de las políticas. La API rechaza el alta si `acceptPolicies` no es `true`. Para la cuenta, la base jurídica es el contrato y no el consentimiento, así que la casilla sirve para que el usuario acepte los términos y quede informado.
+
+Nos falta poder demostrar qué versión aceptó cada usuario y cuándo. Guardaremos la fecha de aceptación y la versión de los textos en el usuario.
+
+En España, un menor solo puede consentir el tratamiento de sus datos a partir de los 14 años ([AEPD, consentimiento de menores](https://www.aepd.es/preguntas-frecuentes/10-menores-y-educacion/FAQ-1001-cual-es-la-edad-para-que-los-menores-puedan-prestar-consentimiento-para-tratar-sus-datos-personales)). Moravía está pensada para propietarios e inquilinos, así que los términos de uso pedirán ser mayor de edad para registrarse.
+
+
+## 3. Protocolo de derechos de los usuarios.
+
+### 3.1. Cómo se ejerce cada derecho:
+
+| Derecho | Artículo del RGPD | Cómo se ejerce en Moravía | Estado |
+| --- | --- | --- | --- |
+| Acceso | 15 | `GET /api/users/me/export` descarga un JSON con la cuenta, la comunidad, la vivienda y las incidencias y mensajes propios. | Implementado |
+| Rectificación | 16 | De momento, por correo al equipo. Añadiremos `PATCH /api/users/me` para cambiar el nombre y un cambio de correo con verificación. La vivienda depende de la validación del presidente. | Pendiente |
+| Supresión | 17 | `DELETE /api/users/me`, confirmando la contraseña. Explicado en el [apartado 3.3](#33-qué-ocurre-al-borrar-una-cuenta). | Implementado |
+| Portabilidad | 20 | La misma exportación en JSON, un formato estructurado y de lectura mecánica. | Implementado |
+| Limitación y oposición | 18 y 21 | Por correo al equipo. Se revisa cada caso. | Manual |
+| Reclamación | 77 | Ante la [Agencia Española de Protección de Datos](https://www.aepd.es/). Lo indica la política de privacidad. | Informado |
+
+
+### 3.2. Pasos para atender una solicitud:
+
+1. **Recepción.** La solicitud llega desde la aplicación (exportación o baja) o por el correo de contacto de privacidad.
+2. **Identidad.** En la aplicación, la sesión identifica a la persona, y la baja además pide la contraseña. Por correo, solo respondemos si el mensaje sale de la dirección asociada a la cuenta.
+3. **Reparto de papeles.** Si la solicitud afecta a datos de una comunidad real, se la trasladamos a la comunidad, que es la responsable, y la ayudamos a responder.
+4. **Plazo.** Respondemos sin dilación y como máximo en un mes. Si la solicitud es compleja, el plazo se puede ampliar dos meses más, avisando dentro del primer mes (art. 12.3 RGPD).
+5. **Respuesta.** Ejecutamos el cambio o explicamos por qué no procede, y recordamos el derecho a reclamar ante la AEPD.
+6. **Registro.** Anotamos la fecha, el derecho ejercido y la respuesta para poder demostrar que la atendimos.
+
+Las solicitudes desde la aplicación se resuelven al momento y no hace falta registrarlas a mano.
+
+
+### 3.3. Qué ocurre al borrar una cuenta:
+
+- **Vecino:** se sustituyen el nombre, el correo y la contraseña por valores genéricos, se desvincula de la comunidad y de la vivienda y se guarda la fecha de baja. El correo pasa a una dirección aleatoria del dominio reservado `moravia.invalid`, que no se puede usar para registrarse.
+- **Presidente con vecinos:** debe ceder antes la presidencia a un vecino validado con `POST /api/users/me/presidency/transfer`.
+- **Presidente sin vecinos validados:** se borra la invitación y se cancelan las solicitudes pendientes. Si la comunidad tiene incidencias, se archiva para conservar el historial; si no, se borran la comunidad y sus viviendas.
+- **Incidencias:** se conservan en el historial de la comunidad, pero dejan de estar asociadas a una persona identificable.
