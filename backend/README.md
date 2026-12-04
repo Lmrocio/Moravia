@@ -1,13 +1,15 @@
-# Moravía — Backend
+# Moravía — Backend.
 
 API REST de Moravía con Node.js, Express 5 y MongoDB (Mongoose 8).
 
-## Requisitos
+
+## Requisitos.
 
 - Node.js 22 o superior (recomendado 24 LTS)
 - Acceso al clúster de MongoDB Atlas del proyecto, con un usuario de base de datos y tu IP permitida en **Database & Network Access**
 
-## Puesta en marcha
+
+## Puesta en marcha.
 
 ```bash
 cd backend
@@ -30,7 +32,8 @@ npm run dev            # arranca la API con recarga automática
 
 La API queda en `http://localhost:4000`. `GET /api/health` devuelve `200` si la base de datos está conectada y `503` si no lo está.
 
-## Variables de entorno
+
+## Variables de entorno.
 
 | Variable | Por defecto | Descripción |
 |---|---|---|
@@ -44,7 +47,8 @@ La API queda en `http://localhost:4000`. `GET /api/health` devuelve `200` si la 
 | `COOKIE_SAMESITE` | `lax` | `lax` en local; `none` si frontend y API están en dominios distintos. |
 | `COOKIE_SECURE` | `true` en producción | Cookies solo por HTTPS. Obligatorio con `COOKIE_SAMESITE=none`. |
 
-## Scripts
+
+## Scripts.
 
 | Script | Qué hace |
 |---|---|
@@ -53,7 +57,8 @@ La API queda en `http://localhost:4000`. `GET /api/health` devuelve `200` si la 
 | `npm run db:check` | Crea un usuario y una comunidad de prueba en Atlas, los lee y los borra. |
 | `npm test` | Ejecuta los tests con una MongoDB en memoria (no toca Atlas). |
 
-## Autenticación
+
+## Autenticación.
 
 La sesión es un **JWT guardado en una cookie `HttpOnly`** (`moravia_token`): el JavaScript del navegador no puede leerla. Las peticiones que modifican datos (`POST`, `PUT`, `PATCH`, `DELETE`) requieren además un **token CSRF** en la cabecera `X-CSRF-Token`.
 
@@ -71,13 +76,14 @@ Flujo desde el frontend (con `fetch` o Axios, siempre con `credentials: 'include
 2. En cada `POST`/`PUT`/`PATCH`/`DELETE`: enviar la cabecera `X-CSRF-Token: <csrfToken>`.
 3. Para saber si hay sesión: `GET /api/auth/me` (`401` = no hay sesión).
 
-Los errores siempre tienen la forma `{ "error": "mensaje", "details": [{ "field", "message" }] }` (`details` solo en errores de validación).
+Los errores contienen `{ "error": "mensaje" }` y pueden incluir `details` en errores de validación. Si el token CSRF falta o no es válido, la respuesta es `403` e incluye `"code": "CSRF_INVALID"`; el cliente puede renovar el token y reintentar la petición.
+
 
 ## Comunidades e invitaciones
 
 Una persona que ya tiene una cuenta y todavía no pertenece a una comunidad puede solicitar una vivienda con `POST /api/invitations/accept`, enviando `{ "token", "dwellingId" }` con su sesión y el token CSRF. La solicitud queda pendiente de validación por el presidente. La invitación debe estar activa y la vivienda debe pertenecer a esa comunidad y estar disponible.
 
-Todas las rutas requieren sesión y, al ser `POST`, la cabecera `X-CSRF-Token`.
+Las peticiones que modifican datos requieren la cabecera `X-CSRF-Token`. La validación de una invitación y el registro por invitación son públicos; el resto requiere una sesión.
 
 | Método | Ruta | Quién | Descripción |
 |---|---|---|---|
@@ -109,7 +115,29 @@ Si cada planta tiene una distribución distinta, se puede añadir `floorDoorCoun
 
 Tanto la validación inicial como el registro comprueban el hash y `expiresAt`, ya que el borrado por TTL puede retrasarse. La vivienda se reserva desde que se presenta la solicitud. Aprobar confirma la vinculación y denegar libera la vivienda y conserva la cuenta con estado `rejected`.
 
-## Estructura
+## Datos personales (RGPD).
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| `GET` | `/api/users/me/export` | Descarga un JSON (`moravia-mis-datos-AAAA-MM-DD.json`) con el perfil, la comunidad, la vivienda y el historial de incidencias del usuario. `200`, `401`. |
+| `DELETE` | `/api/users/me` | Elimina la cuenta. Pide `{ "password": "…" }`. `204`, `400`, `401`, `403`, `409`. |
+| `POST` | `/api/users/me/presidency/transfer` | El presidente cede la presidencia a un vecino validado de su comunidad (`{ "userId": "…" }`) y pasa a ser vecino. `200`, `400`, `401`, `403`, `404`. |
+
+Las rutas `DELETE` y `POST` requieren la cabecera `X-CSRF-Token`.
+
+**Eliminar la cuenta** no borra el documento: lo **anonimiza** para que las incidencias y otros registros que lo referencian sigan siendo válidos. El nombre pasa a `Usuario eliminado`, el correo a `eliminado-<aleatorio>@moravia.invalid` (el original queda libre y nadie puede registrarse con el dominio `moravia.invalid`), la contraseña a un valor aleatorio desconocido, se desvincula de su comunidad y vivienda, y se marca `deletedAt`. Las sesiones abiertas dejan de funcionar al momento.
+
+**Baja del presidente:**
+
+- Si hay vecinos validados, recibe `409`: primero debe transferir la presidencia.
+- Si no hay vecinos validados, se revoca la invitación y se cancelan las solicitudes pendientes sin borrar las cuentas que las presentaron. La comunidad y sus viviendas se conservan si tienen historial de incidencias. En ese caso se marca la comunidad con `archivedAt`. Si no hay historial, se borran.
+
+La exportación incluye las incidencias presentadas por el usuario y su conversación. Si el usuario escribió en una incidencia ajena, solo se incluyen sus propios mensajes de esa incidencia. El modelo `Ticket` se comparte con el futuro módulo de incidencias, que añadirá sus rutas de creación y gestión.
+
+La baja y la creación de una comunidad se ejecutan en transacciones: si coinciden en el tiempo, nunca queda una comunidad cuyo presidente ha eliminado su cuenta.
+
+
+## Estructura.
 
 ```
 backend/
@@ -127,9 +155,9 @@ backend/
 └── tests/                     # tests con Vitest, Supertest y mongodb-memory-server
 ```
 
-## Modelos
+## Modelos.
 
-- **User:** `name`, `email` (único y en minúsculas), `passwordHash` (no se devuelve nunca), `role` (`president` | `resident`), `communityId` y `dwellingId`, `membershipStatus` (`none` | `pending` | `validated` | `rejected`). Cada vivienda puede estar vinculada a una sola cuenta.
+- **User:** `name`, `email` (?nico y en min?sculas), `passwordHash` (no se devuelve nunca), `role` (`president` | `resident`), `communityId`, `dwellingId`, `membershipStatus` (`none` | `pending` | `validated` | `rejected`) y `deletedAt` (fecha de eliminaci?n o null). Cada vivienda puede estar vinculada a una sola cuenta.
 - **Community:** `name`, `address`, `presidentId`.
 - **Dwelling:** `communityId`, `floor` (0 = planta baja), `door`, `label` (`Bajo A`, `1º B`…). Índice único `(communityId, label)`.
 - **Invitation:** `communityId` (única por comunidad), `tokenHash` (SHA-256), `createdBy`, `expiresAt` (índice TTL).

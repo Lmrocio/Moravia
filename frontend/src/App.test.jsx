@@ -223,7 +223,9 @@ it('crea una comunidad, muestra el QR y permite copiar, descargar y revocar', as
   );
   const writeText = vi.fn().mockResolvedValue();
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
-  vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,abc');
+  const toDataURL = vi
+    .spyOn(HTMLCanvasElement.prototype, 'toDataURL')
+    .mockReturnValue('data:image/png;base64,abc');
   const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
 
@@ -255,7 +257,11 @@ it('crea una comunidad, muestra el QR y permite copiar, descargar y revocar', as
   await waitFor(() => expect(writeText).toHaveBeenCalledWith(joinUrl));
   expect((await screen.findByRole('status')).textContent).toContain('Enlace copiado');
   fireEvent.click(screen.getByRole('button', { name: /Descargar QR/ }));
-  expect(click).toHaveBeenCalled();
+  expect(toDataURL).toHaveBeenCalledWith('image/png');
+  expect(click.mock.contexts[0]).toMatchObject({
+    download: 'moravia-invitacion.png',
+    href: 'data:image/png;base64,abc',
+  });
   fireEvent.click(screen.getByRole('button', { name: /Revocar invitación/ }));
   await waitFor(() => expect(screen.queryByLabelText('Código QR de invitación')).toBeNull());
   expect(requests.some((request) => request.method === 'DELETE')).toBe(true);
@@ -330,4 +336,60 @@ it('permite al presidente denegar una solicitud y la retira del listado', async 
   const [, options] = requests.mock.calls.find(([url]) => url.endsWith('/vecino'));
   expect(options.method).toBe('PATCH');
   expect(JSON.parse(options.body)).toEqual({ decision: 'reject' });
+});
+
+it('renueva el token y reintenta si el servidor devuelve CSRF_INVALID, aunque cambie el mensaje', async () => {
+  window.history.replaceState({}, '', '/unirse?token=abcdefghijk');
+  const attempts = [];
+  const fetchMock = vi.fn(async (url, options = {}) => {
+    if (url.endsWith('/api/auth/me')) {
+      return { ok: false, status: 401, json: async () => ({}) };
+    }
+    if (url.endsWith('/api/auth/csrf')) {
+      return { ok: true, status: 200, json: async () => ({ csrfToken: 'token-renovado' }) };
+    }
+    attempts.push(options);
+    if (attempts.length === 1) {
+      return {
+        ok: false,
+        status: 403,
+        json: async () => ({ code: 'CSRF_INVALID', error: 'Otro mensaje' }),
+      };
+    }
+    return { ok: true, status: 200, json: async () => ({ community: {}, dwellings: [] }) };
+  });
+  vi.stubGlobal('fetch', fetchMock);
+
+  render(<App />);
+
+  await screen.findByText(/No quedan viviendas disponibles/);
+  expect(attempts).toHaveLength(2);
+  expect(attempts[1].headers['X-CSRF-Token']).toBe('token-renovado');
+  expect(attempts[1].body).toBe(attempts[0].body);
+});
+
+it.each([
+  ['CSRF_INVALID', 2],
+  ['OTRO_ERROR', 1],
+])('limita el reintento para el código %s', async (code, expectedAttempts) => {
+  window.history.replaceState({}, '', '/unirse?token=abcdefghijk');
+  let attempts = 0;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url) => {
+      if (url.endsWith('/api/auth/me')) {
+        return { ok: false, status: 401, json: async () => ({}) };
+      }
+      if (url.endsWith('/api/auth/csrf')) {
+        return { ok: true, status: 200, json: async () => ({ csrfToken: 'token' }) };
+      }
+      attempts += 1;
+      return { ok: false, status: 403, json: async () => ({ code, error: 'Error' }) };
+    }),
+  );
+
+  render(<App />);
+
+  await screen.findByRole('heading', { name: 'No hemos podido comprobar la invitación' });
+  expect(attempts).toBe(expectedAttempts);
 });
