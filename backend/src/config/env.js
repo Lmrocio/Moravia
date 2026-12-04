@@ -4,6 +4,12 @@ import { z } from 'zod';
 // "true"/"false" del .env a booleano (z.coerce.boolean convertiría "false" en true).
 const booleanString = z.enum(['true', 'false']).transform((value) => value === 'true');
 
+// Una variable vacía en el .env (CLAVE=) cuenta como no definida.
+const optionalString = z.preprocess(
+  (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+  z.string().trim().optional(),
+);
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -25,6 +31,13 @@ const envSchema = z
     // Cookies: en local lax + sin secure; en producción con dominios distintos, none + secure
     COOKIE_SAMESITE: z.enum(['lax', 'strict', 'none']).default('lax'),
     COOKIE_SECURE: booleanString.optional(),
+
+    // Cloudinary (fotos de incidencias). Si falta alguna, la subida de fotos queda desactivada.
+    CLOUDINARY_CLOUD_NAME: optionalString,
+    CLOUDINARY_API_KEY: optionalString,
+    CLOUDINARY_API_SECRET: optionalString,
+    // Segundos que dura la URL firmada para ver una foto.
+    IMAGE_URL_TTL_SECONDS: z.coerce.number().int().min(30).max(3600).default(300),
   })
   .transform((data) => ({
     ...data,
