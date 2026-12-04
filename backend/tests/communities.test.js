@@ -23,7 +23,7 @@ async function signUp(email) {
   const res = await agent
     .post('/api/auth/register')
     .set('X-CSRF-Token', csrf)
-    .send({ name: 'Usuario de prueba', email, password: 'contraseña-segura' })
+    .send({ name: 'Usuario de prueba', email, password: 'contraseña-segura', acceptPolicies: true })
     .expect(201);
   return { agent, csrf, user: res.body.user };
 }
@@ -266,13 +266,20 @@ describe('Validación y revocación de invitaciones', () => {
     return { president, communityId, token: response.body.invitation.token, validate };
   }
 
-  async function registerViaInvitation(token, dwellingId, email) {
+  async function registerViaInvitation(token, dwellingId, email, acceptPolicies = true) {
     const agent = request.agent(app);
     const { body } = await agent.get('/api/auth/csrf').expect(200);
     const response = await agent
       .post('/api/invitations/register')
       .set('X-CSRF-Token', body.csrfToken)
-      .send({ token, dwellingId, email, name: 'Vecino de prueba', password: 'clave-segura' });
+      .send({
+        token,
+        dwellingId,
+        email,
+        name: 'Vecino de prueba',
+        password: 'clave-segura',
+        acceptPolicies,
+      });
     return { agent, response };
   }
 
@@ -320,11 +327,54 @@ describe('Validación y revocación de invitaciones', () => {
     expect((await resident.agent.get('/api/auth/me')).body.user.communityId).toBeNull();
   });
 
+  it('identifica el correo duplicado y deja disponible la vivienda', async () => {
+    const { token, validate } = await setupInvitation();
+    const email = 'existente@example.com';
+    await signUp(email);
+    const dwelling = (await validate(token).expect(200)).body.dwellings[0];
+
+    const { response } = await registerViaInvitation(token, dwelling.id, email);
+
+    expect(response.status).toBe(409);
+    expect(response.body.error).toBe('Ya existe una cuenta con ese correo');
+    expect((await validate(token).expect(200)).body.dwellings).toContainEqual(dwelling);
+  });
+
+  it('cancela la solicitud de alta y la invitación si el presidente se da de baja', async () => {
+    const { president, token, validate } = await setupInvitation();
+    const dwelling = (await validate(token).expect(200)).body.dwellings[0];
+    const neighbor = await registerViaInvitation(token, dwelling.id, 'pendiente@example.com');
+    expect(neighbor.response.status).toBe(201);
+    expect(neighbor.response.body.user.membershipStatus).toBe('pending');
+
+    await president.agent
+      .delete('/api/users/me')
+      .set('X-CSRF-Token', president.csrf)
+      .send({ password: 'contraseña-segura' })
+      .expect(204);
+
+    await validate(token).expect(404);
+    const { body } = await neighbor.agent.get('/api/auth/me').expect(200);
+    expect(body.user).toMatchObject({
+      communityId: null,
+      dwellingId: null,
+      membershipStatus: 'none',
+    });
+  });
+
   it('reserva la vivienda al solicitarla, la libera al denegar y conserva otra al aprobar', async () => {
     const { president, communityId, token, validate } = await setupInvitation();
     const available = (await validate(token).expect(200)).body.dwellings;
     const dwelling = available.find(({ label }) => label === '2º B');
     expect(dwelling).toBeDefined();
+    const declined = await registerViaInvitation(
+      token,
+      dwelling.id,
+      'sin-aceptar@example.com',
+      false,
+    );
+    expect(declined.response.status).toBe(400);
+    expect(declined.response.body.details[0].field).toBe('acceptPolicies');
     const admissions = await Promise.all([
       registerViaInvitation(token, dwelling.id, 'vecino1@example.com'),
       registerViaInvitation(token, dwelling.id, 'vecino2@example.com'),

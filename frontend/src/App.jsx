@@ -7,6 +7,8 @@ import CommunityWizard from './components/community/CommunityWizard.jsx';
 import { AccessDialog, WelcomeDialog } from './components/auth/AccessDialog.jsx';
 import InvitationDialog from './components/auth/InvitationDialog.jsx';
 import { FormError, SuccessToast } from './components/common/Feedback.jsx';
+
+import { CookieNotice, getLegalPage, LegalLinks, LegalPage } from './Legal.jsx';
 import './styles.css';
 
 const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
@@ -238,6 +240,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const isJoin = window.location.pathname === '/unirse';
+  const legalPage = getLegalPage(window.location.pathname);
   const [authMode, setAuthMode] = useState(null);
   const [welcome, setWelcome] = useState(false);
   const [registrationSuccess, setRegistrationSuccess] = useState(false);
@@ -254,6 +257,10 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [joinSuccess]);
   useEffect(() => {
+    if (legalPage) {
+      setLoading(false);
+      return;
+    }
     if (skipSessionLookup.current) return;
     api('/api/auth/me')
       .then((data) => setUser(data.user))
@@ -261,7 +268,7 @@ export default function App() {
         if (err.status !== 401) setError('No se ha podido conectar con el servidor.');
       })
       .finally(() => setLoading(false));
-  }, [isJoin]);
+  }, [isJoin, legalPage]);
 
   async function logout() {
     try {
@@ -275,9 +282,13 @@ export default function App() {
     }
   }
 
-  if (!loading && !isJoin && (!user || welcome || invitation)) {
+  if (!loading && !isJoin && !legalPage && (!user || welcome || invitation)) {
     return (
       <>
+        <p className="demo-banner">
+          <strong>Demo académica.</strong> Usa solo nombres, correos y direcciones ficticios y una
+          contraseña de prueba.
+        </p>
         <HomePage
           onLogin={() => setAuthMode('login')}
           onRegister={() => setAuthMode('register')}
@@ -321,6 +332,7 @@ export default function App() {
             }}
           />
         )}
+        <CookieNotice />
       </>
     );
   }
@@ -328,12 +340,24 @@ export default function App() {
   if (
     !loading &&
     !isJoin &&
+    !legalPage &&
     user &&
     !user.communityId &&
     user.membershipStatus !== 'pending' &&
     user.membershipStatus !== 'rejected'
   ) {
-    return <CommunityWizard api={api} onCreated={setUser} onExit={() => setWelcome(true)} />;
+    return (
+      <>
+        <p className="demo-banner">
+          <strong>Demo académica.</strong> Usa solo datos ficticios y una contraseña de prueba.
+        </p>
+        <CommunityWizard api={api} onCreated={setUser} onExit={() => setWelcome(true)} />
+        <footer>
+          <LegalLinks />
+        </footer>
+        <CookieNotice />
+      </>
+    );
   }
 
   return (
@@ -358,14 +382,16 @@ export default function App() {
           </div>
         )}
       </header>
-      {DEMO && (
-        <div className="demo-banner" role="status">
-          <strong>Modo demostración</strong> · Datos ficticios, sin conexión al servidor. El QR es
-          de prueba y no crea invitaciones reales.
-        </div>
-      )}
+      <p className="demo-banner">
+        <strong>Demo académica.</strong>{' '}
+        {DEMO
+          ? 'El QR de prueba solo funciona en esta pestaña.'
+          : 'Usa solo nombres, correos y direcciones ficticios y una contraseña de prueba.'}
+      </p>
       <main className="container">
-        {loading ? (
+        {legalPage ? (
+          <LegalPage page={legalPage} />
+        ) : loading ? (
           <p className="muted">Cargando…</p>
         ) : isJoin ? (
           <Join
@@ -416,13 +442,15 @@ export default function App() {
             )}
           </>
         ) : (
-          <p className="muted">Cargando?</p>
+          <p className="muted">Cargando…</p>
         )}
         <FormError>{error}</FormError>
       </main>
       <footer>
         Moravía <span>·</span> Tu comunidad, más cerca.
+        <LegalLinks />
       </footer>
+      <CookieNotice />
     </>
   );
 }

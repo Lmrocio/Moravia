@@ -1,15 +1,27 @@
-# Moravía — Backend.
+# Moravía — Backend
+
+![Backend](../docs/assets/backend.svg) [![Seguridad](../docs/assets/seguridad.svg)](#autenticación) [![Pruebas](../docs/assets/pruebas.svg)](#scripts)
 
 API REST de Moravía con Node.js, Express 5 y MongoDB (Mongoose 8).
 
+## Índice
 
-## Requisitos.
+- [Requisitos](#requisitos)
+- [Puesta en marcha](#puesta-en-marcha)
+- [Variables de entorno](#variables-de-entorno)
+- [Scripts](#scripts)
+- [Autenticación](#autenticación)
+- [Comunidades e invitaciones](#comunidades-e-invitaciones)
+- [Datos personales (RGPD)](#datos-personales-rgpd)
+- [Estructura](#estructura)
+- [Modelos](#modelos)
+
+## Requisitos
 
 - Node.js 22 o superior (recomendado 24 LTS)
 - Acceso al clúster de MongoDB Atlas del proyecto, con un usuario de base de datos y tu IP permitida en **Database & Network Access**
 
-
-## Puesta en marcha.
+## Puesta en marcha
 
 ```bash
 cd backend
@@ -32,43 +44,42 @@ npm run dev            # arranca la API con recarga automática
 
 La API queda en `http://localhost:4000`. `GET /api/health` devuelve `200` si la base de datos está conectada y `503` si no lo está.
 
-
-## Variables de entorno.
+## Variables de entorno
 
 | Variable | Por defecto | Descripción |
-|---|---|---|
+| --- | --- | --- |
 | `NODE_ENV` | `development` | `development`, `test` o `production`. |
 | `PORT` | `4000` | Puerto de la API. |
 | `MONGODB_URI` | — | Cadena de conexión de MongoDB Atlas (obligatoria). |
 | `JWT_SECRET` | — | Secreto para firmar los JWT, mínimo 32 caracteres (obligatoria). |
 | `JWT_EXPIRES_IN_HOURS` | `24` | Duración de la sesión. |
-| `BCRYPT_ROUNDS` | `12` | Coste del cifrado de contraseñas. |
+| `BCRYPT_ROUNDS` | `12` | Coste del hash de contraseñas con bcrypt. |
 | `CLIENT_ORIGIN` | `http://localhost:5173` | URL del frontend autorizada por CORS. |
 | `COOKIE_SAMESITE` | `lax` | `lax` en local; `none` si frontend y API están en dominios distintos. |
 | `COOKIE_SECURE` | `true` en producción | Cookies solo por HTTPS. Obligatorio con `COOKIE_SAMESITE=none`. |
 
-
-## Scripts.
+## Scripts
 
 | Script | Qué hace |
-|---|---|
+| --- | --- |
 | `npm run dev` | Arranca la API y la reinicia al guardar cambios en los `.js`. |
 | `npm start` | Arranca la API (producción). |
 | `npm run db:check` | Crea un usuario y una comunidad de prueba en Atlas, los lee y los borra. |
 | `npm test` | Ejecuta los tests con una MongoDB en memoria (no toca Atlas). |
 
-
-## Autenticación.
+## Autenticación
 
 La sesión es un **JWT guardado en una cookie `HttpOnly`** (`moravia_token`): el JavaScript del navegador no puede leerla. Las peticiones que modifican datos (`POST`, `PUT`, `PATCH`, `DELETE`) requieren además un **token CSRF** en la cabecera `X-CSRF-Token`.
 
 | Método | Ruta | Sesión | Descripción |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `GET` | `/api/auth/csrf` | No | Devuelve `{ csrfToken }` y deja la cookie CSRF. |
 | `POST` | `/api/auth/register` | No | Crea la cuenta (`name`, `email`, `password`) e inicia sesión. `201`, `400`, `409`. |
 | `POST` | `/api/auth/login` | No | Inicia sesión (`email`, `password`). `200`, `400`, `401`. |
 | `GET` | `/api/auth/me` | Sí | Devuelve el usuario conectado. `200`, `401`. |
 | `POST` | `/api/auth/logout` | No | Borra la cookie de sesión. `204`. |
+
+Los dos formularios de alta envían `acceptPolicies: true` al marcar la casilla de aceptación.
 
 Flujo desde el frontend (con `fetch` o Axios, siempre con `credentials: 'include'` / `withCredentials: true`):
 
@@ -78,7 +89,6 @@ Flujo desde el frontend (con `fetch` o Axios, siempre con `credentials: 'include
 
 Los errores contienen `{ "error": "mensaje" }` y pueden incluir `details` en errores de validación. Si el token CSRF falta o no es válido, la respuesta es `403` e incluye `"code": "CSRF_INVALID"`; el cliente puede renovar el token y reintentar la petición.
 
-
 ## Comunidades e invitaciones
 
 Una persona que ya tiene una cuenta y todavía no pertenece a una comunidad puede solicitar una vivienda con `POST /api/invitations/accept`, enviando `{ "token", "dwellingId" }` con su sesión y el token CSRF. La solicitud queda pendiente de validación por el presidente. La invitación debe estar activa y la vivienda debe pertenecer a esa comunidad y estar disponible.
@@ -86,7 +96,7 @@ Una persona que ya tiene una cuenta y todavía no pertenece a una comunidad pued
 Las peticiones que modifican datos requieren la cabecera `X-CSRF-Token`. La validación de una invitación y el registro por invitación son públicos; el resto requiere una sesión.
 
 | Método | Ruta | Quién | Descripción |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `POST` | `/api/communities` | Usuario sin comunidad | Crea la comunidad y sus viviendas; el creador pasa a ser presidente. `201`, `400`, `401`, `409`. |
 | `POST` | `/api/communities/:id/invitation` | Presidente de esa comunidad | Genera un token de invitación válido 48 h. `201`, `401`, `403`, `404`. |
 | `DELETE` | `/api/communities/:id/invitation` | Presidente de esa comunidad | Revoca la invitación vigente. `204`, `401`, `403`, `404`. |
@@ -115,10 +125,10 @@ Si cada planta tiene una distribución distinta, se puede añadir `floorDoorCoun
 
 Tanto la validación inicial como el registro comprueban el hash y `expiresAt`, ya que el borrado por TTL puede retrasarse. La vivienda se reserva desde que se presenta la solicitud. Aprobar confirma la vinculación y denegar libera la vivienda y conserva la cuenta con estado `rejected`.
 
-## Datos personales (RGPD).
+## Datos personales (RGPD)
 
 | Método | Ruta | Descripción |
-|---|---|---|
+| --- | --- | --- |
 | `GET` | `/api/users/me/export` | Descarga un JSON (`moravia-mis-datos-AAAA-MM-DD.json`) con el perfil, la comunidad, la vivienda y el historial de incidencias del usuario. `200`, `401`. |
 | `DELETE` | `/api/users/me` | Elimina la cuenta. Pide `{ "password": "…" }`. `204`, `400`, `401`, `403`, `409`. |
 | `POST` | `/api/users/me/presidency/transfer` | El presidente cede la presidencia a un vecino validado de su comunidad (`{ "userId": "…" }`) y pasa a ser vecino. `200`, `400`, `401`, `403`, `404`. |
@@ -136,8 +146,7 @@ La exportación incluye las incidencias presentadas por el usuario y su conversa
 
 La baja y la creación de una comunidad se ejecutan en transacciones: si coinciden en el tiempo, nunca queda una comunidad cuyo presidente ha eliminado su cuenta.
 
-
-## Estructura.
+## Estructura
 
 ```
 backend/
@@ -155,9 +164,9 @@ backend/
 └── tests/                     # tests con Vitest, Supertest y mongodb-memory-server
 ```
 
-## Modelos.
+## Modelos
 
-- **User:** `name`, `email` (?nico y en min?sculas), `passwordHash` (no se devuelve nunca), `role` (`president` | `resident`), `communityId`, `dwellingId`, `membershipStatus` (`none` | `pending` | `validated` | `rejected`) y `deletedAt` (fecha de eliminaci?n o null). Cada vivienda puede estar vinculada a una sola cuenta.
+- **User:** `name`, `email` (único y en minúsculas), `passwordHash` (no se devuelve nunca), `role` (`president` | `resident`), `communityId` y `dwellingId`, `membershipStatus` (`none` | `pending` | `validated` | `rejected`) y `deletedAt` (fecha de eliminación de la cuenta o null). Cada vivienda puede estar vinculada a una sola cuenta.
 - **Community:** `name`, `address`, `presidentId`.
 - **Dwelling:** `communityId`, `floor` (0 = planta baja), `door`, `label` (`Bajo A`, `1º B`…). Índice único `(communityId, label)`.
 - **Invitation:** `communityId` (única por comunidad), `tokenHash` (SHA-256), `createdBy`, `expiresAt` (índice TTL).

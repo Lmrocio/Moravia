@@ -6,6 +6,7 @@ import skyline from '../../assets/images/Horizonte urbano en dos capas.png';
 import community from '../../assets/images/comunidad.svg';
 import accessibility from '../../assets/images/accesibilidad.svg';
 import pin from '../../assets/images/chincheta.svg';
+import { LegalLinks } from '../../Legal.jsx';
 import './home.css';
 
 const features = [
@@ -263,7 +264,7 @@ export default function HomePage({ onLogin, onRegister, onInvite }) {
         <div className="home-wrap">
           <h2>Moravía</h2>
           <p>Tu comunidad, más conectada.</p>
-          <p>Privacidad · Cookies · Términos de uso</p>
+          <LegalLinks />
           <p>© 2026 Moravía</p>
         </div>
       </footer>

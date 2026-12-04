@@ -103,7 +103,10 @@ export function AccessDialog({ initialMode, api, onSuccess, onClose }) {
     setBusy(true);
     try {
       const body = { email: form.get('email'), password };
-      if (register) body.name = form.get('name');
+      if (register) {
+        body.name = form.get('name');
+        body.acceptPolicies = termsAccepted;
+      }
       const data = await api(`/api/auth/${register ? 'register' : 'login'}`, {
         method: 'POST',
         body,
@@ -216,7 +219,19 @@ export function AccessDialog({ initialMode, api, onSuccess, onClose }) {
                 required
               />{' '}
               <span>
-                Acepto los términos de uso y confirmo haber leído la política de privacidad.
+                Acepto los{' '}
+                <a href="/legal/terminos" target="_blank" rel="noopener noreferrer">
+                  términos de uso
+                </a>{' '}
+                y confirmo haber leído las políticas de{' '}
+                <a href="/legal/privacidad" target="_blank" rel="noopener noreferrer">
+                  privacidad
+                </a>{' '}
+                y{' '}
+                <a href="/legal/cookies" target="_blank" rel="noopener noreferrer">
+                  cookies
+                </a>
+                .
               </span>
             </label>
           )}
@@ -230,7 +245,12 @@ export function AccessDialog({ initialMode, api, onSuccess, onClose }) {
           >
             {busy ? 'Un momento…' : register ? 'Crear cuenta' : 'Iniciar sesión'}
           </button>
-          {!register && <p>Privacidad · Términos de uso</p>}
+          {!register && (
+            <p>
+              <a href="/legal/privacidad">Privacidad</a> ·{' '}
+              <a href="/legal/terminos">Términos de uso</a>
+            </p>
+          )}
         </div>
       </ValidatedForm>
     </Modal>
