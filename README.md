@@ -56,6 +56,7 @@ Las versiones de referencia, los límites de los servicios y las decisiones téc
 | [Viabilidad técnica](docs/viabilidad-tecnica.md) | 2b | Requisitos priorizados, arquitectura, modelo de datos, capacidades y riesgos. |
 | [Objetivos y alcance](docs/objetivos-alcance.md) | 2d | Objetivos SMART, MVP, exclusiones y criterios de éxito. |
 | [Recursos y organización](docs/recursos.md) | 2e | Responsabilidades, calendario, herramientas y servicios. |
+| [Presupuesto](docs/presupuesto.md) | 2f | Coste por hora de cada perfil, horas previstas y reales por sprint, servicios, licencias y seguimiento con Toggl Track. |
 | [Financiación y capital de trabajo](docs/financiacion.md) | 2g | Costes de producción, caja para seis meses y opciones de financiación. |
 | [Análisis de competencia](docs/analisis-competencia.md) | Complemento de 2a | Comparación de productos, empresas y condiciones consultadas. |
 
