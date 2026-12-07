@@ -23,7 +23,7 @@ Moravía guarda datos personales de los vecinos, se ofrece a través de una web 
 
 | Norma | Por qué nos afecta | Qué nos exige | Aplicación en Moravía | Estado |
 | --- | --- | --- | --- | --- |
-| [RGPD](https://eur-lex.europa.eu/legal-content/ES/TXT/?uri=CELEX:32016R0679) (Reglamento UE 2016/679) | Tratamos nombre, correo, vivienda y comunidad de personas físicas. | Base jurídica, información transparente, derechos de los interesados, minimización y seguridad. | Política de privacidad, exportación en JSON, baja con anonimización y contraseñas con bcrypt. Detalle en la [sección 2](#2-protección-de-datos). | Parcial |
+| [RGPD](https://eur-lex.europa.eu/legal-content/ES/TXT/?uri=CELEX:32016R0679) (Reglamento UE 2016/679) | Tratamos nombre, correo, vivienda y comunidad de personas físicas. | Base jurídica, información transparente, derechos de los interesados, minimización y seguridad. | Política de privacidad, exportación en JSON, baja que sustituye los datos de la cuenta y contraseñas con bcrypt. Detalle en la [sección 2](#2-protección-de-datos). | Parcial |
 | [LOPDGDD](https://www.boe.es/buscar/act.php?id=BOE-A-2018-16673) (Ley Orgánica 3/2018) | Adapta el RGPD en España. | Edad mínima de 14 años para consentir y deber de confidencialidad. | Fijaremos una edad mínima en los términos de uso. | Pendiente |
 | [LSSI-CE](https://www.boe.es/buscar/act.php?id=BOE-A-2002-13758) (Ley 34/2002) | Moravía es un servicio de la sociedad de la información. | Datos identificativos del titular (art. 10), información sobre cookies (art. 22.2) y responsabilidad por contenidos alojados (art. 16). | Política de cookies y aviso de cookies. Falta el aviso legal con los datos del titular. | Parcial |
 | [Reglamento de Servicios Digitales](https://eur-lex.europa.eu/eli/reg/2022/2065/oj/spa) (Reglamento UE 2022/2065) | Alojamos incidencias y mensajes escritos por los vecinos. | Un mecanismo para notificar contenido ilícito y retirarlo con diligencia (arts. 16 y 17). | Lo añadiremos con el módulo de incidencias. | Pendiente |
@@ -59,10 +59,10 @@ El RGPD solo exige un Delegado de Protección de Datos cuando hay observación s
 
 | Tratamiento | Datos | Base jurídica | Conservación |
 | --- | --- | --- | --- |
-| Cuenta de usuario | Nombre, correo y hash de la contraseña. | Ejecución del contrato de uso (art. 6.1.b RGPD). | Mientras la cuenta esté activa. Al darse de baja, se anonimiza. |
+| Cuenta de usuario | Nombre, correo y hash de la contraseña. | Ejecución del contrato de uso (art. 6.1.b RGPD). | Mientras la cuenta esté activa. Al darse de baja, se sustituyen sus datos por valores genéricos. |
 | Pertenencia a una comunidad | Comunidad, vivienda, rol y estado de la solicitud. | Ejecución del contrato y gestión de la comunidad. | Mientras la persona pertenezca a la comunidad. Si el presidente rechaza la solicitud, se desvinculan la comunidad y la vivienda. |
 | Invitaciones | Hash SHA-256 del token, comunidad, autor y caducidad. | Interés legítimo de la comunidad en incorporar vecinos. | 48 horas. Un índice TTL de MongoDB las borra al caducar. |
-| Incidencias y mensajes | Título, descripción, categoría, estado, mensajes y, más adelante, una foto. | Gestión de la comunidad. | Mientras exista la comunidad. Si el autor se da de baja, se conservan sin sus datos identificativos. |
+| Incidencias y mensajes | Título, descripción, categoría, estado, mensajes y, más adelante, una foto. | Gestión de la comunidad. | Mientras exista la comunidad. Si el autor se da de baja, se conservan y siguen apuntando a su cuenta, que queda con datos genéricos. |
 | Sesión y protección CSRF | Identificador del usuario dentro del token firmado. | Necesario para prestar el servicio. | 24 horas o hasta cerrar sesión. |
 
 Moravía no guarda direcciones IP ni registros de acceso propios. Los proveedores de alojamiento sí reciben la IP para poder servir las peticiones.
@@ -75,7 +75,7 @@ El artículo 32 del RGPD pide medidas adecuadas al riesgo. Estas son las que ya 
 - **Contraseñas:** se guardan con bcrypt (12 rondas por defecto) y nunca se devuelven en las respuestas. Limitamos la contraseña a 72 bytes, que es lo máximo que bcrypt tiene en cuenta.
 - **Sesión:** un JWT firmado en una cookie `HttpOnly`, que JavaScript no puede leer. La cookie se marca `Secure` en producción.
 - **CSRF:** cada operación que cambia datos necesita el token de la cabecera `X-CSRF-Token`.
-- **Inicio de sesión:** la respuesta tarda lo mismo exista o no el correo, para no revelar qué cuentas están registradas.
+- **Inicio de sesión:** si el correo no existe, se calcula igualmente un hash de relleno con bcrypt. Así se reduce la diferencia de tiempo entre un correo registrado y uno que no lo está, aunque no garantiza que las respuestas tarden exactamente lo mismo.
 - **Validación:** todas las entradas pasan por esquemas Zod antes de llegar a la base de datos.
 - **Integridad:** la baja, el traspaso de presidencia y la creación de comunidades se hacen en transacciones de MongoDB.
 - **Secretos:** las credenciales están en `.env`, que no se sube al repositorio, y la API no arranca si `JWT_SECRET` tiene menos de 32 caracteres.
@@ -114,16 +114,18 @@ En España, un menor solo puede consentir el tratamiento de sus datos a partir d
 | Derecho | Artículo del RGPD | Cómo se ejerce en Moravía | Estado |
 | --- | --- | --- | --- |
 | Acceso | 15 | `GET /api/users/me/export` descarga un JSON con la cuenta, la comunidad, la vivienda y las incidencias y mensajes propios. | Implementado |
-| Rectificación | 16 | De momento, por correo al equipo. Añadiremos `PATCH /api/users/me` para cambiar el nombre y un cambio de correo con verificación. La vivienda depende de la validación del presidente. | Pendiente |
+| Rectificación | 16 | Todavía no hay una vía en la aplicación ni un canal publicado. Añadiremos `PATCH /api/users/me` para cambiar el nombre y un cambio de correo con verificación. La vivienda depende de la validación del presidente. | Pendiente |
 | Supresión | 17 | `DELETE /api/users/me`, confirmando la contraseña. Explicado en el [apartado 3.3](#33-qué-ocurre-al-borrar-una-cuenta). | Implementado |
 | Portabilidad | 20 | La misma exportación en JSON, un formato estructurado y de lectura mecánica. | Implementado |
-| Limitación y oposición | 18 y 21 | Por correo al equipo. Se revisa cada caso. | Manual |
+| Limitación y oposición | 18 y 21 | Se atenderán caso por caso a través del correo de privacidad, cuando se publique. | Pendiente |
 | Reclamación | 77 | Ante la [Agencia Española de Protección de Datos](https://www.aepd.es/). Lo indica la política de privacidad. | Informado |
 
 
 ### 3.2. Pasos para atender una solicitud:
 
-1. **Recepción.** La solicitud llega desde la aplicación (exportación o baja) o por el correo de contacto de privacidad.
+**Canal disponible hoy:** solo la propia aplicación, con la exportación de datos y la baja de la cuenta. El correo de contacto de privacidad está pendiente ([sección 7.2](#72-lo-que-falta)). Mientras no exista, los derechos que no tienen una función en la aplicación no se pueden ejercer por una vía publicada. Los pasos siguientes describen el procedimiento previsto cuando ese correo esté disponible.
+
+1. **Recepción.** La solicitud llega desde la aplicación (exportación o baja) o, cuando se publique, por el correo de contacto de privacidad.
 2. **Identidad.** En la aplicación, la sesión identifica a la persona, y la baja además pide la contraseña. Por correo, solo respondemos si el mensaje sale de la dirección asociada a la cuenta.
 3. **Reparto de papeles.** Si la solicitud afecta a datos de una comunidad real, se la trasladamos a la comunidad, que es la responsable, y la ayudamos a responder.
 4. **Plazo.** Respondemos sin dilación y como máximo en un mes. Si la solicitud es compleja, el plazo se puede ampliar dos meses más, avisando dentro del primer mes (art. 12.3 RGPD).
@@ -138,7 +140,7 @@ Las solicitudes desde la aplicación se resuelven al momento y no hace falta reg
 - **Vecino:** se sustituyen el nombre, el correo y la contraseña por valores genéricos, se desvincula de la comunidad y de la vivienda y se guarda la fecha de baja. El correo pasa a una dirección aleatoria del dominio reservado `moravia.invalid`, que no se puede usar para registrarse.
 - **Presidente con vecinos:** debe ceder antes la presidencia a un vecino validado con `POST /api/users/me/presidency/transfer`.
 - **Presidente sin vecinos validados:** se borra la invitación y se cancelan las solicitudes pendientes. Si la comunidad tiene incidencias, se archiva para conservar el historial; si no, se borran la comunidad y sus viviendas.
-- **Incidencias:** se conservan en el historial de la comunidad, pero dejan de estar asociadas a una persona identificable.
+- **Incidencias:** se conservan en el historial de la comunidad y siguen apuntando a la cuenta, que ya solo muestra «Usuario eliminado». No las consideramos completamente anonimizadas: el texto de la incidencia o el contexto, como la vivienda que se menciona, todavía podrían permitir identificar al autor.
 
 
 ## 4. Cookies y almacenamiento.
@@ -173,13 +175,13 @@ Tomamos como referencia **WCAG 2.1 nivel AA**. Muchos presidentes y vecinos son 
 
 | Criterio | Nivel | Qué exige | Cómo lo aplicamos |
 | --- | --- | --- | --- |
-| 1.4.3 Contraste mínimo | AA | 4,5:1 para el texto normal y 3:1 para el texto grande. | Todos los textos informativos, incluidos los secundarios y las ayudas de los formularios. |
-| 1.4.11 Contraste no textual | AA | 3:1 para los bordes de los campos, los iconos y los indicadores de foco. | Bordes de los campos y anillo de foco. |
+| 1.4.3 Contraste mínimo | AA | 4,5:1 para el texto normal y 3:1 para el texto grande. | Todos los textos informativos, incluidos los secundarios y las ayudas de los formularios. Pendiente: cuatro colores no llegan ([apartado 5.2](#52-estado-actual-y-correcciones)). |
+| 1.4.11 Contraste no textual | AA | 3:1 para los bordes de los campos, los iconos y los indicadores de foco. | Bordes de los campos y anillo de foco. Pendiente: el anillo de foco actual no llega a 3:1. |
 | 1.4.4 Cambio de tamaño del texto | AA | El texto se puede ampliar al 200 % sin perder contenido. | Comprobaremos la aplicación con el zoom del navegador al 200 %. |
 | 1.4.10 Reajuste | AA | Sin desplazamiento horizontal con 320 px de ancho. | Diseño *mobile-first* con una columna en móvil. |
 | 1.4.12 Espaciado del texto | AA | El contenido no se corta si se aumenta el espaciado. | Interlineado de al menos 1,5 en los textos largos. |
 | 2.1.1 Teclado | A | Todo se puede usar con el teclado. | Usamos botones y enlaces nativos de HTML, sin `div` clicables. |
-| 2.4.7 Foco visible | AA | Siempre se ve qué elemento tiene el foco. | Un anillo de foco claro en campos, botones y enlaces. |
+| 2.4.7 Foco visible | AA | Siempre se ve qué elemento tiene el foco. | Pendiente: los campos tienen un anillo de foco poco visible, y en botones y enlaces aún hay que revisarlo ([apartado 5.2](#52-estado-actual-y-correcciones)). |
 | 1.3.1 Información y relaciones | A | La estructura se transmite con el código. | HTML semántico: `header`, `main`, `nav`, `article`, encabezados en orden y `label` en cada campo. |
 | 3.3.1 y 3.3.2 Errores y etiquetas | A | Etiquetas visibles y errores descritos con texto. | Mensajes en `role="alert"` que explican cómo corregir el dato. |
 | 1.1.1 Contenido no textual | A | Alternativa textual para las imágenes con significado. | El QR tiene el título «Código QR de invitación» y el enlace se muestra también como texto. |
@@ -201,6 +203,7 @@ Medimos el contraste de los colores de `frontend/src/styles.css` con la fórmula
 | Ayudas de formulario (`.hint`) | `#89968c` sobre `#ffffff` | 3,09:1 | No cumple |
 | Texto de ejemplo de los campos | `#a6b0a4` sobre `#fbfcf9` | 2,18:1 | No cumple |
 | Anillo de foco de los campos | `#dce9d3` alrededor del campo | Muy bajo | No cumple |
+| Foco de botones y enlaces | Sin estilo propio | Sin medir | Pendiente de revisar |
 
 Correcciones previstas:
 
@@ -250,7 +253,7 @@ Hemos comprobado las licencias en el `package.json` de cada dependencia directa.
 | Aviso de cookies | `CookieNotice` en `frontend/src/Legal.jsx` | Se muestra en la primera visita y enlaza a la política de cookies. |
 | Casilla de aceptación | `PolicyAcceptance` y `acceptPolicies` en la API | Obligatoria en los dos registros, el normal y el de invitación. |
 | Exportación de datos | `GET /api/users/me/export` | Descarga `moravia-mis-datos-AAAA-MM-DD.json`. |
-| Baja de cuenta | `DELETE /api/users/me` | Anonimiza la cuenta tras confirmar la contraseña. |
+| Baja de cuenta | `DELETE /api/users/me` | Sustituye los datos de la cuenta tras confirmar la contraseña. |
 
 ### 7.2. Lo que falta:
 
