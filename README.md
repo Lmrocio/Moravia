@@ -57,6 +57,7 @@ Las versiones de referencia, los límites de los servicios y las decisiones téc
 | [Objetivos y alcance](docs/objetivos-alcance.md) | 2d | Objetivos SMART, MVP, exclusiones y criterios de éxito. |
 | [Recursos y organización](docs/recursos.md) | 2e | Responsabilidades, calendario, herramientas y servicios. |
 | [Financiación y capital de trabajo](docs/financiacion.md) | 2g | Costes de producción, caja para seis meses y opciones de financiación. |
+| [Marco legal](docs/legislacion.md) | 3c | Normativa aplicable, protección de datos, derechos de los usuarios, cookies, accesibilidad y propiedad intelectual. |
 | [Análisis de competencia](docs/analisis-competencia.md) | Complemento de 2a | Comparación de productos, empresas y condiciones consultadas. |
 
 Consulta también el [seguimiento semanal](docs/seguimiento/README.md) y la [guía de trabajo](docs/buenas-practicas.md).

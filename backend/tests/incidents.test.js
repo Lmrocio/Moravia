@@ -1,11 +1,21 @@
 import request from 'supertest';
-import { beforeEach, expect, it } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import app from '../src/app.js';
 import { Community } from '../src/models/Community.js';
 import { Dwelling } from '../src/models/Dwelling.js';
 import { Ticket } from '../src/models/Ticket.js';
 import { User } from '../src/models/User.js';
 import { signToken } from '../src/utils/auth.js';
+
+vi.mock('../src/config/cloudinary.js', () => ({
+  isImageUploadEnabled: () => true,
+  uploadTicketImage: vi.fn(async () => 'private-new-image'),
+  deleteTicketImage: vi.fn(),
+  signedTicketImageUrl: vi.fn(() => ({
+    url: 'https://example.test/temporary-image',
+    expiresAt: '2026-12-31T12:05:00.000Z',
+  })),
+}));
 
 let president,
   resident,
@@ -107,6 +117,34 @@ it('lista solo las incidencias de la comunidad al presidente y las propias al ve
   const own = await session(resident).get('/api/incidents').expect(200);
   expect(own.body.incidents.map((entry) => entry.id)).toEqual([ownTicket.id]);
   await request(app).get('/api/incidents').expect(401);
+});
+
+it('permite gestionar una incidencia creada con foto privada', async () => {
+  const residentAgent = session(resident);
+  const csrf = await residentAgent.get('/api/auth/csrf').expect(200);
+  const created = await residentAgent
+    .post('/api/tickets')
+    .set('X-CSRF-Token', csrf.body.csrfToken)
+    .field('title', 'Fuga en el portal')
+    .field('description', 'Sale agua en el portal')
+    .field('category', 'fontaneria')
+    .attach('image', Buffer.from([0xff, 0xd8, 0xff, 0xe0]), {
+      filename: 'foto.jpg',
+      contentType: 'image/jpeg',
+    })
+    .expect(201);
+  const id = created.body.ticket.id;
+  const presidentAgent = session(president);
+  const listing = await presidentAgent.get('/api/incidents').expect(200);
+  expect(listing.body.incidents.find((item) => item.id === id)).toMatchObject({ hasImage: true });
+  const image = await presidentAgent.get(`/api/tickets/${id}/image`).expect(200);
+  expect(image.headers['cache-control']).toBe('no-store');
+  expect(image.body.url).toBe('https://example.test/temporary-image');
+  await session(otherResident).get(`/api/tickets/${id}/image`).expect(403);
+  await patch(presidentAgent, id, { status: 'en_tramite' }).then((res) =>
+    expect(res.status).toBe(200),
+  );
+  expect((await Ticket.findById(id)).status).toBe('en_tramite');
 });
 
 it('autoriza cambios solo al presidente de la comunidad y valida el estado', async () => {

@@ -7,6 +7,7 @@ export const incidentStatuses = [
 export const categoryLabels = {
   electricidad: 'Electricidad',
   fontaneria: 'Fontanería',
+  cerrajeria: 'Cerrajería',
   ascensor: 'Ascensor',
   limpieza: 'Limpieza',
   zonas_comunes: 'Zonas comunes',
