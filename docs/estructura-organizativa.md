@@ -32,6 +32,8 @@ El equipo real está formado por Rocío Luque Montes y Pablo Sanz Aznar. Según 
 
 Para un piloto comercial hipotético, tomaríamos **dos personas como equipo interno mínimo**. No crearíamos seis departamentos independientes desde el primer día: las mismas dos personas repartirían las funciones de dirección, producto, desarrollo, captación y atención. Contrataríamos externamente los servicios de gestoría y asesoramiento legal necesarios; estos proveedores no forman parte del recuento de plantilla. El reparto de funciones comerciales y de dirección entre los dos promotores se acordaría antes de iniciar la actividad.
 
+Adoptaríamos una **estructura funcional y plana u horizontal**: organizaríamos el trabajo por áreas según sus funciones, con los dos promotores compartiendo las decisiones de dirección y sin mandos intermedios. La elegimos porque un equipo inicial de dos personas necesita repartir responsabilidades sin crear puestos o niveles jerárquicos innecesarios. Esto facilita la coordinación directa y permite que cada promotor asuma varias funciones durante el piloto; revisaríamos el reparto si el crecimiento del equipo lo exigiera.
+
 La propuesta de [financiación](financiacion.md#2-caja-para-seis-meses-sin-ingresos) contempla hasta diez comunidades piloto, seis meses sin ingresos y dedicación de los dos promotores sin remuneración durante esa fase, siempre que ambos puedan asumirla. Después se estudia una dedicación remunerada a media jornada para los dos. Estas hipótesis no convierten las futuras incorporaciones en contrataciones aprobadas ni presupuestadas.
 
 ## 3. Áreas y responsabilidades
