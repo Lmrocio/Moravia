@@ -8,6 +8,7 @@ import './incident-form.css';
 const categories = [
   ['electricidad', 'Electricidad'],
   ['fontaneria', 'Fontanería'],
+  ['cerrajeria', 'Cerrajería'],
   ['ascensor', 'Ascensor'],
   ['limpieza', 'Limpieza'],
   ['zonas_comunes', 'Zonas comunes'],
@@ -121,7 +122,7 @@ export default function IncidentForm({ onSubmit, onCancel, communityName }) {
   }
   async function submit(event) {
     event.preventDefault();
-    if (!onSubmit || sending) return;
+    if (!onSubmit || sending || photoError) return;
     const next = {
       title: values.title.trim().length < 3,
       category: !values.category,
