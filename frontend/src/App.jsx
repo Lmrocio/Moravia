@@ -3,6 +3,7 @@ import { QRCodeCanvas } from 'qrcode.react';
 import { demoApi } from './demo.js';
 import { Join, MembershipRequests } from './Membership.jsx';
 import HomePage from './components/home/HomePage.jsx';
+import Polls from './components/polls/Polls.jsx';
 import CommunityWizard from './components/community/CommunityWizard.jsx';
 import { AccessDialog, WelcomeDialog } from './components/auth/AccessDialog.jsx';
 import InvitationDialog from './components/auth/InvitationDialog.jsx';
@@ -440,6 +441,7 @@ export default function App() {
                 <p className="muted">Ya formas parte de una comunidad.</p>
               </section>
             )}
+            {user.communityId && user.membershipStatus === 'validated' && <Polls />}
           </>
         ) : (
           <p className="muted">Cargando…</p>
