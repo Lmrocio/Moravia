@@ -58,6 +58,7 @@ Las versiones de referencia, los límites de los servicios y las decisiones téc
 | [Recursos y organización](docs/recursos.md) | 2e | Responsabilidades, calendario, herramientas y servicios. |
 | [Estructura organizativa](docs/estructura-organizativa.md) | 1b | Áreas de la empresa proyectada, organigrama y posible evolución del equipo. |
 | [Financiación y capital de trabajo](docs/financiacion.md) | 2g | Costes de producción, caja para seis meses y opciones de financiación. |
+| [Marco legal](docs/legislacion.md) | 3c | Normativa aplicable, protección de datos, derechos de los usuarios, cookies, accesibilidad y propiedad intelectual. |
 | [Análisis de competencia](docs/analisis-competencia.md) | Complemento de 2a | Comparación de productos, empresas y condiciones consultadas. |
 
 Consulta también el [seguimiento semanal](docs/seguimiento/README.md) y la [guía de trabajo](docs/buenas-practicas.md).
