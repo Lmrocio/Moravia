@@ -56,6 +56,7 @@ Las versiones de referencia, los límites de los servicios y las decisiones téc
 | [Viabilidad técnica](docs/viabilidad-tecnica.md) | 2b | Requisitos priorizados, arquitectura, modelo de datos, capacidades y riesgos. |
 | [Objetivos y alcance](docs/objetivos-alcance.md) | 2d | Objetivos SMART, MVP, exclusiones y criterios de éxito. |
 | [Recursos y organización](docs/recursos.md) | 2e | Responsabilidades, calendario, herramientas y servicios. |
+| [Estructura organizativa](docs/estructura-organizativa.md) | 1b | Áreas de la empresa proyectada, organigrama y posible evolución del equipo. |
 | [Financiación y capital de trabajo](docs/financiacion.md) | 2g | Costes de producción, caja para seis meses y opciones de financiación. |
 | [Marco legal](docs/legislacion.md) | 3c | Normativa aplicable, protección de datos, derechos de los usuarios, cookies, accesibilidad y propiedad intelectual. |
 | [Análisis de competencia](docs/analisis-competencia.md) | Complemento de 2a | Comparación de productos, empresas y condiciones consultadas. |
