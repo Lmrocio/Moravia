@@ -166,10 +166,15 @@ La baja y la creación de una comunidad se ejecutan en transacciones: si coincid
 | `GET` | `/api/tickets/:id/image` | Autor o presidente de la comunidad | Devuelve `{ url, expiresAt }` con una URL firmada y temporal de la foto. `200`, `401`, `403`, `404`, `503`. |
 | `GET` | `/api/incidents` | Vecino validado o presidente | Lista las incidencias propias o, para presidencia, las de su comunidad. `200`, `401`, `403`. |
 | `PATCH` | `/api/incidents/:id/status` | Presidente de la comunidad | Avanza el estado con `{ "status": "en_tramite" }` o `{ "status": "resuelta" }`. `200`, `400`, `401`, `403`, `404`, `409`. |
+| `GET` | `/api/incidents/:id` | Autor o presidente de la comunidad | Devuelve `{ incident }` con sus datos y el hilo de mensajes completo en orden cronológico. `200`, `401`, `403`, `404`. |
+| `GET` | `/api/incidents/:id/messages` | Autor o presidente de la comunidad | Devuelve `{ messages }` en orden cronológico. `200`, `401`, `403`, `404`. |
+| `POST` | `/api/incidents/:id/messages` | Autor o presidente de la comunidad | Envía `{ "body": "…" }` (1 a 1000 caracteres) y devuelve `{ message }` con `id`, `senderId`, `senderRole`, `body` y `createdAt`. `201`, `400`, `401`, `403`, `404`, `409`. |
 
 El `POST` requiere la cabecera `X-CSRF-Token`. Sin foto se puede enviar como JSON; con foto, como `multipart/form-data`. Las categorías son `ascensor`, `cerrajeria`, `electricidad`, `fontaneria`, `limpieza`, `zonas_comunes`, `seguridad` y `otros`. Toda incidencia nueva empieza en estado `pendiente` (los otros son `en_tramite` y `resuelta`), aunque el cliente envíe otro.
 
 El cambio de estado también exige `X-CSRF-Token` y solo admite el paso siguiente: de `pendiente` a `en_tramite` y de ahí a `resuelta`. Si la incidencia ya ha cambiado o se intenta saltar un paso, devuelve `409` para que se actualice el listado.
+
+**Chat privado.** Cada incidencia guarda su conversación dentro del propio documento, en el array `messages`. Solo participan el autor y el presidente de su comunidad: cualquier otro vecino, o el presidente de otra comunidad, recibe `403`. El servidor decide el `senderRole` (`resident` o `president`) según quién escribe; el cliente no puede enviarlo. Cada mensaje se añade con un `$push` atómico, y un hilo admite como máximo 500 mensajes (`409` al superarlo). La lectura obtiene la incidencia y su hilo en una sola consulta. El `POST` requiere `X-CSRF-Token`.
 
 **Validación de la foto.** Solo se admite una imagen JPEG, PNG o WebP de hasta 5 MB. El servidor comprueba el tipo real leyendo los primeros bytes del archivo, no solo el `Content-Type` que envía el navegador. Un archivo mayor devuelve `413` y uno de otro tipo, `415`. La foto se procesa en memoria y nunca se guarda en el disco del servidor.
 
@@ -204,4 +209,4 @@ backend/
 - **Community:** `name`, `address`, `presidentId`.
 - **Dwelling:** `communityId`, `floor` (0 = planta baja), `door`, `label` (`Bajo A`, `1º B`…). Índice único `(communityId, label)`.
 - **Invitation:** `communityId` (única por comunidad), `tokenHash` (SHA-256), `createdBy`, `expiresAt` (índice TTL).
-- **Ticket:** `communityId`, `authorId`, `title`, `description`, `category`, `status` (`pendiente` | `en_tramite` | `resuelta`), `imageId` (public_id de la foto en Cloudinary o null) y `messages` (`authorId`, `body`, `createdAt`). Índices por comunidad y estado, por autor y por autor de los mensajes.
+- **Ticket:** `communityId`, `authorId`, `title`, `description`, `category`, `status` (`pendiente` | `en_tramite` | `resuelta`), `imageId` (public_id de la foto en Cloudinary o null) y `messages` (`senderId`, `senderRole` (`resident` | `president`), `body` y `createdAt`). Índices por comunidad y estado, por autor y por emisor de los mensajes.

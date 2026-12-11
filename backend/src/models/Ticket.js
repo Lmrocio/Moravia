@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { ROLES } from './User.js';
 
 // Estados de una incidencia: pendiente → en trámite → resuelta.
 export const TICKET_STATUS = Object.freeze({
@@ -18,9 +19,14 @@ export const TICKET_CATEGORIES = Object.freeze([
   'otros',
 ]);
 
+// Límite del hilo para que el documento de la incidencia no crezca sin control.
+export const MAX_TICKET_MESSAGES = 500;
+
+// Mensaje del chat privado entre el autor de la incidencia y la presidencia.
 const messageSchema = new mongoose.Schema({
-  authorId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  body: { type: String, required: true },
+  senderId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  senderRole: { type: String, required: true, enum: Object.values(ROLES) },
+  body: { type: String, required: true, trim: true, maxlength: 1000 },
   createdAt: { type: Date, default: Date.now },
 });
 
@@ -56,6 +62,6 @@ const ticketSchema = new mongoose.Schema(
 
 ticketSchema.index({ communityId: 1, status: 1 });
 ticketSchema.index({ authorId: 1 });
-ticketSchema.index({ 'messages.authorId': 1 });
+ticketSchema.index({ 'messages.senderId': 1 });
 
 export const Ticket = mongoose.model('Ticket', ticketSchema);

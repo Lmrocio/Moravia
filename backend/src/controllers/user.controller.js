@@ -18,7 +18,7 @@ export async function exportMyData(req, res) {
   const [community, dwelling, tickets] = await Promise.all([
     user.communityId ? Community.findById(user.communityId) : null,
     user.dwellingId ? Dwelling.findById(user.dwellingId) : null,
-    Ticket.find({ $or: [{ authorId: user._id }, { 'messages.authorId': user._id }] })
+    Ticket.find({ $or: [{ authorId: user._id }, { 'messages.senderId': user._id }] })
       .sort({ createdAt: 1, _id: 1 })
       .lean(),
   ]);
@@ -36,8 +36,8 @@ export async function exportMyData(req, res) {
     incidents: tickets.map(({ _id, authorId, messages, ...ticket }) => {
       const ownTicket = authorId.equals(user._id);
       const ownMessages = messages
-        .filter((message) => ownTicket || message.authorId.equals(user._id))
-        .map(({ authorId: senderId, body, createdAt }) => ({
+        .filter((message) => ownTicket || message.senderId.equals(user._id))
+        .map(({ senderId, body, createdAt }) => ({
           sentByMe: senderId.equals(user._id),
           body,
           createdAt,
