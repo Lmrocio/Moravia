@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { demoApi } from './demo.js';
+import Incidents from './Incidents.jsx';
 import { Join, MembershipRequests } from './Membership.jsx';
 import HomePage from './components/home/HomePage.jsx';
 import CommunityWizard from './components/community/CommunityWizard.jsx';
@@ -40,12 +41,13 @@ async function api(path, { method = 'GET', body, csrfRetry = true } = {}) {
   if (method !== 'GET') {
     headers['X-CSRF-Token'] = await csrfToken();
   }
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const isFormData = body instanceof FormData;
+  if (body !== undefined && !isFormData) headers['Content-Type'] = 'application/json';
   const response = await fetch(`${API_URL}${path}`, {
     method,
     headers,
     credentials: 'include',
-    ...(body !== undefined && { body: JSON.stringify(body) }),
+    ...(body !== undefined && { body: isFormData ? body : JSON.stringify(body) }),
   }).catch(() => {
     throw new Error('No se ha podido conectar con el servidor.');
   });
@@ -439,6 +441,9 @@ export default function App() {
                 <h2>Tu comunidad</h2>
                 <p className="muted">Ya formas parte de una comunidad.</p>
               </section>
+            )}
+            {user.communityId && user.membershipStatus === 'validated' && !DEMO && (
+              <Incidents api={api} />
             )}
           </>
         ) : (

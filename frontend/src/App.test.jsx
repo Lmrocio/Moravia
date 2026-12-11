@@ -77,6 +77,66 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+it.each([false, true])(
+  'envía una incidencia con categoría cerrajería, foto: %s',
+  async (withPhoto) => {
+    const fetchMock = vi.fn(async (url) => {
+      if (url.endsWith('/api/auth/me')) {
+        return {
+          ok: true,
+          json: async () => ({
+            user: {
+              name: 'Eva',
+              role: 'resident',
+              communityId: 'c',
+              membershipStatus: 'validated',
+            },
+          }),
+        };
+      }
+      if (url.endsWith('/api/auth/csrf'))
+        return { ok: true, json: async () => ({ csrfToken: 'csrf' }) };
+      if (url.endsWith('/api/tickets')) {
+        return {
+          ok: true,
+          status: 201,
+          json: async () => ({
+            ticket: { title: 'Cerradura rota', description: 'La puerta no se abre' },
+          }),
+        };
+      }
+      throw new Error(`Petición inesperada: ${url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:foto');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver mis incidencias' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Comunicar incidencia' }));
+    fireEvent.change(screen.getByLabelText('Título de la incidencia'), {
+      target: { value: 'Cerradura rota' },
+    });
+    fireEvent.change(screen.getByLabelText('Categoría'), { target: { value: 'cerrajeria' } });
+    fireEvent.change(screen.getByLabelText('Descripción'), {
+      target: { value: 'La puerta no se abre' },
+    });
+    if (withPhoto) {
+      fireEvent.click(screen.getByRole('button', { name: 'Añadir fotografía' }));
+      fireEvent.change(screen.getByLabelText('Elegir de la galería'), {
+        target: { files: [new File(['imagen'], 'foto.png', { type: 'image/png' })] },
+      });
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar incidencia' }));
+    expect(await screen.findByText('Incidencia enviada correctamente.')).toBeTruthy();
+    const [, options] = fetchMock.mock.calls.find(([url]) => url.endsWith('/api/tickets'));
+    expect(options.credentials).toBe('include');
+    expect(options.headers['X-CSRF-Token']).toBeTruthy();
+    expect(options.headers['Content-Type']).toBeUndefined();
+    expect(options.body.get('category')).toBe('cerrajeria');
+    expect(options.body.get('image')?.name ?? null).toBe(withPhoto ? 'foto.png' : null);
+  },
+);
+
 it('muestra la página de inicio y abre el registro al comenzar', async () => {
   vi.stubGlobal(
     'fetch',

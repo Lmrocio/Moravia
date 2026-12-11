@@ -11,6 +11,7 @@ export const TICKET_CATEGORIES = Object.freeze([
   'ascensor',
   'electricidad',
   'fontaneria',
+  'cerrajeria',
   'limpieza',
   'zonas_comunes',
   'seguridad',

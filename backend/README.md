@@ -165,7 +165,7 @@ La baja y la creación de una comunidad se ejecutan en transacciones: si coincid
 | `POST` | `/api/tickets` | Vecino validado o presidente | Crea una incidencia en su comunidad con `title`, `description`, `category` y una foto opcional en el campo `image`. `201`, `400`, `401`, `403`, `413`, `415`, `503`. |
 | `GET` | `/api/tickets/:id/image` | Autor o presidente de la comunidad | Devuelve `{ url, expiresAt }` con una URL firmada y temporal de la foto. `200`, `401`, `403`, `404`, `503`. |
 
-El `POST` requiere la cabecera `X-CSRF-Token`. Sin foto se puede enviar como JSON; con foto, como `multipart/form-data`. Las categorías son `ascensor`, `electricidad`, `fontaneria`, `limpieza`, `zonas_comunes`, `seguridad` y `otros`. Toda incidencia nueva empieza en estado `pendiente` (los otros son `en_tramite` y `resuelta`), aunque el cliente envíe otro.
+El `POST` requiere la cabecera `X-CSRF-Token`. Sin foto se puede enviar como JSON; con foto, como `multipart/form-data`. Las categorías son `ascensor`, `cerrajeria`, `electricidad`, `fontaneria`, `limpieza`, `zonas_comunes`, `seguridad` y `otros`. Toda incidencia nueva empieza en estado `pendiente` (los otros son `en_tramite` y `resuelta`), aunque el cliente envíe otro.
 
 **Validación de la foto.** Solo se admite una imagen JPEG, PNG o WebP de hasta 5 MB. El servidor comprueba el tipo real leyendo los primeros bytes del archivo, no solo el `Content-Type` que envía el navegador. Un archivo mayor devuelve `413` y uno de otro tipo, `415`. La foto se procesa en memoria y nunca se guarda en el disco del servidor.
 
