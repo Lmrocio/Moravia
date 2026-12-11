@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { QRCodeCanvas } from 'qrcode.react';
+import PresidentIncidents from './PresidentIncidents.jsx';
 import { demoApi } from './demo.js';
 import Incidents from './Incidents.jsx';
 import { Join, MembershipRequests } from './Membership.jsx';
@@ -422,6 +423,7 @@ export default function App() {
               <>
                 {!DEMO && <MembershipRequests api={api} communityId={user.communityId} />}
                 <Invitations communityId={user.communityId} />
+                {!DEMO && <PresidentIncidents api={api} />}
               </>
             ) : user.membershipStatus === 'pending' ? (
               <section className="card">
