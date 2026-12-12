@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { Community } from '../models/Community.js';
 import { Dwelling } from '../models/Dwelling.js';
 import { Invitation } from '../models/Invitation.js';
+import { Notice } from '../models/Notice.js';
 import { Ticket } from '../models/Ticket.js';
 import { MEMBERSHIP_STATUS, ROLES, User } from '../models/User.js';
 import { AppError } from '../utils/AppError.js';
@@ -104,6 +105,7 @@ async function closeCommunityWithoutSuccessor(president, session) {
     await Community.updateOne({ _id: community._id }, { archivedAt: new Date() }, { session });
     return;
   }
+  await Notice.deleteMany({ communityId: community._id }, { session });
   await Dwelling.deleteMany({ communityId: community._id }, { session });
   await Community.deleteOne({ _id: community._id }, { session });
 }
