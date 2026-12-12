@@ -15,6 +15,7 @@ API REST de Moravía con Node.js, Express 5 y MongoDB (Mongoose 8).
 - [Comunidades e invitaciones](#comunidades-e-invitaciones)
 - [Datos personales (RGPD)](#datos-personales-rgpd)
 - [Incidencias y fotos](#incidencias-y-fotos)
+- [Consultas vecinales](#consultas-vecinales)
 - [Estructura](#estructura)
 - [Modelos](#modelos)
 
@@ -180,6 +181,28 @@ Esta protección funciona en el plan gratuito de Cloudinary. Si la API arranca s
 **Comprobación manual del acceso privado.** Con las credenciales en `.env`, crea una incidencia con foto y copia su `imageId`. Al abrir `https://res.cloudinary.com/<CLOUDINARY_CLOUD_NAME>/image/authenticated/<imageId>.jpg` sin firma, Cloudinary responde `401` y no muestra la imagen. La URL de `GET /api/tickets/:id/image` sí la muestra, pero deja de funcionar cuando pasa su plazo.
 
 
+## Consultas vecinales:
+
+| Método | Ruta | Quién | Descripción |
+| --- | --- | --- | --- |
+| `POST` | `/api/polls` | Presidente de la comunidad | Crea una consulta abierta con `{ "question": "…", "options": ["Sí", "No"], "closesAt": "2026-12-20T20:00:00Z" }`. `closesAt` es opcional. `201`, `400`, `401`, `403`. |
+| `GET` | `/api/polls` | Vecino validado o presidente | Devuelve `{ polls }` con las consultas de su comunidad, de la más reciente a la más antigua. `200`, `401`, `403`. |
+| `GET` | `/api/polls/:id` | Vecino validado o presidente | Devuelve `{ poll }`. `200`, `401`, `403`, `404`. |
+| `PATCH` | `/api/polls/:id/close` | Presidente de la comunidad | Cierra la consulta y devuelve `{ poll }` con los resultados. `200`, `401`, `403`, `404`, `409`. |
+| `POST` | `/api/polls/:id/votes` | Vecino con vivienda validada | Vota con `{ "optionId": "opcion-1" }` y devuelve `{ hasParticipated: true }`. `201`, `400`, `401`, `403`, `404`, `409`. |
+
+Cada consulta devuelve `id`, `communityId`, `question`, `options` (`id` y `label`), `status` (`open` | `closed`), `closesAt`, `closedAt`, `createdAt`, `hasParticipated` (si la vivienda del usuario ya votó, o `null` si no tiene vivienda) y, solo cuando está cerrada, `results` (`id`, `label` y `count` por opción) y `totalVotes`. Mientras está abierta, `results` y `totalVotes` son `null`. Las peticiones que cambian datos requieren `X-CSRF-Token`.
+
+**Ciclo de vida.** El presidente crea la consulta, que queda abierta al momento. Se cierra cuando el presidente la cierra a mano o cuando pasa su `closesAt`; el servidor lo comprueba en cada petición. Las opciones no se pueden cambiar después de crearla. Se puede crear una consulta de 2 a 10 opciones distintas, con una fecha de cierre futura y como mucho a un año vista.
+
+**Un voto por vivienda.** Vota la vivienda, no la persona: hace falta una vivienda validada en la comunidad. El voto se guarda con `session.withTransaction` en dos colecciones:
+- `participations` guarda **qué vivienda** ha votado, sin la opción. Su índice único `(pollId, dwellingId)` rechaza los votos duplicados, también los que llegan a la vez (`409`).
+- `ballots` guarda **qué opción** se ha elegido, sin usuario ni vivienda. Su `_id` es un UUID aleatorio y no un `ObjectId`, que incluiría la hora y permitiría emparejarla con la participación.
+
+Si cualquiera de las dos escrituras falla, la transacción revierte las dos. El índice único se crea al arrancar la API, antes de aceptar peticiones.
+
+**Privacidad.** Separar la participación de la papeleta reduce la vinculación directa, pero no garantiza el anonimato absoluto: en comunidades pequeñas, el recuento o el momento del voto pueden permitir deducciones. Por eso los resultados solo se muestran al cerrar la consulta. Un vecino de otra comunidad recibe `403` al consultar o votar.
+
 ## Estructura:
 
 ```
@@ -202,6 +225,9 @@ backend/
 
 - **User:** `name`, `email` (único y en minúsculas), `passwordHash` (no se devuelve nunca), `role` (`president` | `resident`), `communityId` y `dwellingId`, `membershipStatus` (`none` | `pending` | `validated` | `rejected`) y `deletedAt` (fecha de eliminación de la cuenta o null). Cada vivienda puede estar vinculada a una sola cuenta.
 - **Community:** `name`, `address`, `presidentId`.
+- **Poll:** `communityId`, `authorId`, `question`, `options` (`id`, `label`), `status` (`open` | `closed`), `closesAt`, `closedAt` y `createdAt`/`updatedAt`. Índice por comunidad y fecha.
+- **Participation:** `pollId` y `dwellingId`, sin la opción ni fechas. Índice único `(pollId, dwellingId)`.
+- **Ballot:** `_id` (UUID aleatorio), `pollId` y `optionId`, sin usuario ni vivienda. Índice por consulta y opción.
 - **Dwelling:** `communityId`, `floor` (0 = planta baja), `door`, `label` (`Bajo A`, `1º B`…). Índice único `(communityId, label)`.
 - **Invitation:** `communityId` (única por comunidad), `tokenHash` (SHA-256), `createdBy`, `expiresAt` (índice TTL).
 - **Ticket:** `communityId`, `authorId`, `title`, `description`, `category`, `status` (`pendiente` | `en_tramite` | `resuelta`), `imageId` (public_id de la foto en Cloudinary o null) y `messages` (`authorId`, `body`, `createdAt`). Índices por comunidad y estado, por autor y por autor de los mensajes.
