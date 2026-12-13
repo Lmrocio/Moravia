@@ -4,6 +4,7 @@ import app from '../src/app.js';
 import { Community } from '../src/models/Community.js';
 import { Dwelling } from '../src/models/Dwelling.js';
 import { Invitation } from '../src/models/Invitation.js';
+import { Notice } from '../src/models/Notice.js';
 import { Ticket } from '../src/models/Ticket.js';
 import { User } from '../src/models/User.js';
 
@@ -59,7 +60,13 @@ async function communityWithResident() {
 }
 
 beforeAll(async () => {
-  await Promise.all([User.init(), Community.init(), Dwelling.init(), Invitation.init(), Ticket.init()]);
+  await Promise.all([
+    User.init(),
+    Community.init(),
+    Dwelling.init(),
+    Invitation.init(),
+    Ticket.init(),
+  ]);
 });
 
 describe('GET /api/users/me/export', () => {
@@ -133,14 +140,47 @@ describe('GET /api/users/me/export', () => {
     const res = await president.agent.get('/api/users/me/export').expect(200);
     expect(res.headers['cache-control']).toBe('no-store');
     expect(res.body.incidents).toHaveLength(2);
-    expect(res.body.incidents).toEqual(expect.arrayContaining([
-      expect.objectContaining({ id: own.id, ...closedTicket, messages: [
-        expect.objectContaining({ body: 'Aviso recibido', sentByMe: false }),
-      ] }),
-      { id: replied.id, messages: [
-        expect.objectContaining({ body: 'Ya se ha arreglado', sentByMe: true }),
-      ] },
-    ]));
+    expect(res.body.incidents).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: own.id,
+          ...closedTicket,
+          messages: [expect.objectContaining({ body: 'Aviso recibido', sentByMe: false })],
+        }),
+        {
+          id: replied.id,
+          messages: [expect.objectContaining({ body: 'Ya se ha arreglado', sentByMe: true })],
+        },
+      ]),
+    );
+  });
+
+  it('exporta solo los avisos publicados por el usuario, aunque haya otros en su comunidad', async () => {
+    const { president, resident, communityId } = await communityWithResident();
+    const own = await Notice.create({
+      communityId,
+      authorId: president.user.id,
+      title: 'Aviso propio',
+      body: 'Contenido propio',
+      isUrgent: true,
+    });
+    await Notice.create({
+      communityId,
+      authorId: resident.user.id,
+      title: 'Aviso ajeno',
+      body: 'Contenido de otra persona',
+    });
+    const res = await president.agent.get('/api/users/me/export').expect(200);
+    expect(res.body.notices).toHaveLength(1);
+    expect(res.body.notices[0]).toMatchObject({
+      id: own.id,
+      communityId,
+      title: 'Aviso propio',
+      body: 'Contenido propio',
+      isUrgent: true,
+    });
+    expect(res.body.notices[0]).not.toHaveProperty('authorId');
+    expect(res.headers['cache-control']).toBe('no-store');
   });
 });
 
@@ -299,7 +339,9 @@ describe('Baja del presidente', () => {
 
     await deleteAccount(president).expect(204);
 
-    const saved = await Ticket.findById(ticket._id).populate('authorId communityId messages.senderId');
+    const saved = await Ticket.findById(ticket._id).populate(
+      'authorId communityId messages.senderId',
+    );
     expect(saved.status).toBe('resuelta');
     expect(saved.authorId.name).toBe('Usuario eliminado');
     expect(saved.messages[0].senderId.id).toBe(president.user.id);

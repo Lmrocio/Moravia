@@ -142,7 +142,7 @@ Tanto la validación inicial como el registro comprueban el hash y `expiresAt`, 
 
 | Método | Ruta | Descripción |
 | --- | --- | --- |
-| `GET` | `/api/users/me/export` | Descarga un JSON (`moravia-mis-datos-AAAA-MM-DD.json`) con el perfil, la comunidad, la vivienda y el historial de incidencias del usuario. `200`, `401`. |
+| `GET` | `/api/users/me/export` | Descarga un JSON (`moravia-mis-datos-AAAA-MM-DD.json`) con el perfil, la comunidad, la vivienda, el historial de incidencias y los avisos publicados por el usuario. `200`, `401`. |
 | `DELETE` | `/api/users/me` | Elimina la cuenta. Pide `{ "password": "…" }`. `204`, `400`, `401`, `403`, `409`. |
 | `POST` | `/api/users/me/presidency/transfer` | El presidente cede la presidencia a un vecino validado de su comunidad (`{ "userId": "…" }`) y pasa a ser vecino. `200`, `400`, `401`, `403`, `404`. |
 
@@ -155,7 +155,7 @@ Las rutas `DELETE` y `POST` requieren la cabecera `X-CSRF-Token`.
 - Si hay vecinos validados, recibe `409`: primero debe transferir la presidencia.
 - Si no hay vecinos validados, se revoca la invitación y se cancelan las solicitudes pendientes sin borrar las cuentas que las presentaron. La comunidad y sus viviendas se conservan si tienen historial de incidencias. En ese caso se marca la comunidad con `archivedAt`. Si no hay historial, se borran.
 
-La exportación incluye las incidencias presentadas por el usuario y su conversación. Si el usuario escribió en una incidencia ajena, solo se incluyen sus propios mensajes de esa incidencia. El modelo `Ticket` es el mismo que usan las rutas de [incidencias](#incidencias-y-fotos).
+La exportación incluye las incidencias presentadas por el usuario y su conversación. Si el usuario escribió en una incidencia ajena, solo se incluyen sus propios mensajes de esa incidencia. El modelo `Ticket` es el mismo que usan las rutas de [incidencias](#incidencias-y-fotos). Los avisos publicados por el propio usuario se incluyen en `notices`, excluyendo los de otras personas.
 
 La baja y la creación de una comunidad se ejecutan en transacciones: si coinciden en el tiempo, nunca queda una comunidad cuyo presidente ha eliminado su cuenta.
 
@@ -166,6 +166,10 @@ La baja y la creación de una comunidad se ejecutan en transacciones: si coincid
 | --- | --- | --- | --- |
 | `GET` | `/api/notices` | Vecino validado o presidente | Devuelve `{ notices, pagination }` con los avisos de su comunidad: primero los urgentes y, dentro de cada grupo, del más reciente al más antiguo. Admite `?page=1&limit=20` (máximo 50) y `?urgent=true` o `false`. `200`, `400`, `401`, `403`. |
 | `POST` | `/api/notices` | Presidente de la comunidad | Publica `{ "title": "…", "body": "…", "isUrgent": false }` y devuelve `{ notice }`. `201`, `400`, `401`, `403`. |
+
+La publicación del tablón vuelve a comprobar la presidencia y que la comunidad esté activa dentro de una transacción, coordinada con el traspaso y la baja de la cuenta. Si el permiso cambia entre la comprobación inicial y el guardado, devuelve `403`. El título admite entre 1 y 120 caracteres, y el comunicado entre 1 y 3.000. La comunidad y la autoría se obtienen de la sesión, sin permitir que el cliente las elija.
+
+El listado mantiene el orden estable por urgencia, fecha e identificador entre páginas.
 
 Cada aviso devuelve `id`, `communityId`, `authorId`, `title` (hasta 120 caracteres), `body` (hasta 3000), `isUrgent` y `createdAt`. La comunidad sale siempre de la sesión: el cliente no puede elegirla ni leer avisos de otra finca.
 

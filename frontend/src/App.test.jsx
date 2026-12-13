@@ -87,7 +87,7 @@ it.each([
     json: async () =>
       url.endsWith('/me')
         ? { user: { name: 'Eva', role: 'resident', communityId: 'c', membershipStatus } }
-        : { notices: [] },
+        : { notices: [], pagination: { page: 1, limit: 20, total: 0, totalPages: 0 } },
   }));
   vi.stubGlobal('fetch', fetchMock);
   render(<App />);

@@ -16,12 +16,13 @@ import { DELETED_EMAIL_DOMAIN } from '../validators/auth.schemas.js';
 export async function exportMyData(req, res) {
   const user = req.user;
 
-  const [community, dwelling, tickets] = await Promise.all([
+  const [community, dwelling, tickets, notices] = await Promise.all([
     user.communityId ? Community.findById(user.communityId) : null,
     user.dwellingId ? Dwelling.findById(user.dwellingId) : null,
     Ticket.find({ $or: [{ authorId: user._id }, { 'messages.senderId': user._id }] })
       .sort({ createdAt: 1, _id: 1 })
       .lean(),
+    Notice.find({ authorId: user._id }).sort({ createdAt: 1, _id: 1 }).lean(),
   ]);
 
   const data = {
@@ -34,6 +35,15 @@ export async function exportMyData(req, res) {
       isPresident: community.presidentId.equals(user._id),
     },
     dwelling: dwelling && { id: dwelling.id, label: dwelling.label },
+    notices: notices.map(({ _id, communityId, title, body, isUrgent, createdAt, updatedAt }) => ({
+      id: _id,
+      communityId,
+      title,
+      body,
+      isUrgent,
+      createdAt,
+      updatedAt,
+    })),
     incidents: tickets.map(({ _id, authorId, messages, ...ticket }) => {
       const ownTicket = authorId.equals(user._id);
       const ownMessages = messages

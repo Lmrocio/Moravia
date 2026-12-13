@@ -12,6 +12,16 @@ Configura el backend con una base de datos de pruebas separada, por ejemplo `mor
 
 Si alojas la demo para la entrega, configura el acceso al frontend y a la API para el equipo y el tutor. El aviso de datos ficticios es informativo. Usa credenciales exclusivas del entorno y evita compartir los QR fuera de la prueba.
 
+## Tablón de avisos de la comunidad
+
+El panel de un miembro validado incluye el tablón oficial de su comunidad. Cada tarjeta muestra el distintivo **Presidencia**, título, comunicado y fecha en formato español. Los urgentes aparecen destacados y antes que los demás; dentro de cada grupo se ordenan del más reciente al más antiguo. No hay comentarios públicos.
+
+Se cargan veinte avisos por página. **Cargar más avisos** incorpora las páginas siguientes sin duplicar tarjetas, y **Actualizar avisos** vuelve a consultar la primera página. Un error de carga adicional conserva los avisos que ya estaban disponibles y permite reintentar.
+
+Solo la presidencia ve el formulario de publicación. El título admite hasta 120 caracteres y el comunicado, hasta 3.000. La publicación usa cookies y CSRF, muestra el aviso confirmado sin recargar y conserva el borrador si falla. Si el servidor revoca el permiso de publicar, la interfaz retira el formulario; si revoca la lectura, retira el tablón.
+
+El estado vacío se distingue de los estados de carga y error. La disposición utiliza una columna en móvil y dos en tableta y escritorio. Los pasos de comprobación y los resultados están en [pruebas del tablón](../docs/pruebas/tablon-avisos.md).
+
 ## Configuración
 
 En desarrollo, ejecuta el backend en el puerto 4000 y después:

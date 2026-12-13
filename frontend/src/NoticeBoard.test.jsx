@@ -106,8 +106,8 @@ it('muestra errores al enviar campos vacíos y permite volver al tablón', () =>
   );
   fireEvent.click(screen.getByRole('button', { name: 'Publicar aviso' }));
   fireEvent.click(screen.getByRole('button', { name: 'Publicar aviso' }));
-  expect(screen.getByText('Introduce un título para el aviso.')).toBeTruthy();
-  expect(screen.getByText('Escribe el comunicado antes de publicar.')).toBeTruthy();
+  expect(screen.getByText('Introduce un título de entre 1 y 120 caracteres.')).toBeTruthy();
+  expect(screen.getByText('Escribe un comunicado de entre 1 y 3.000 caracteres.')).toBeTruthy();
   expect(onPublish).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
   expect(screen.getByText('Todavía no hay avisos')).toBeTruthy();
@@ -169,4 +169,48 @@ it('recarga tras un error y no conserva avisos locales al cambiar de comunidad',
   rerender(<NoticeBoard communityId="b" currentUserRole="resident" notices={[]} />);
   expect(screen.queryByText('Corte de agua')).toBeNull();
   expect(screen.getByText('Todavía no hay avisos')).toBeTruthy();
+});
+
+it('mantiene los urgentes delante aunque haya avisos normales más recientes', () => {
+  render(
+    <NoticeBoard
+      communityId="community"
+      currentUserRole="resident"
+      notices={[
+        { ...first, createdAt: '2026-12-10T10:00:00Z' },
+        { ...second, createdAt: '2026-12-01T10:00:00Z' },
+        { ...second, id: '3', title: 'Urgente más reciente', createdAt: '2026-12-03T10:00:00Z' },
+      ]}
+    />,
+  );
+  const cards = within(screen.getByLabelText('Avisos de la comunidad')).getAllByRole('article');
+  expect(cards.map((card) => card.querySelector('h3').textContent)).toEqual([
+    'Urgente más reciente',
+    'Corte de agua',
+    'Revisión del ascensor',
+  ]);
+});
+
+it('limita los campos al contrato de la API y enfoca el primer error', () => {
+  const onPublish = vi.fn();
+  render(
+    <NoticeBoard
+      communityId="community"
+      currentUserRole="president"
+      notices={[]}
+      onPublish={onPublish}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Publicar aviso' }));
+  const title = screen.getByLabelText('Título');
+  const body = screen.getByLabelText('Comunicado');
+  expect(title.maxLength).toBe(120);
+  expect(body.maxLength).toBe(3000);
+  fireEvent.submit(title.closest('form'));
+  expect(document.activeElement).toBe(title);
+  fireEvent.change(title, { target: { value: 'Título válido' } });
+  fireEvent.change(body, { target: { value: 'x'.repeat(3001) } });
+  fireEvent.submit(title.closest('form'));
+  expect(document.activeElement).toBe(body);
+  expect(onPublish).not.toHaveBeenCalled();
 });

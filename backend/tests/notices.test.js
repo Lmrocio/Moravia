@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import app from '../src/app.js';
 import { Community } from '../src/models/Community.js';
 import { Notice } from '../src/models/Notice.js';
@@ -7,6 +7,8 @@ import { User } from '../src/models/User.js';
 import { signToken } from '../src/utils/auth.js';
 
 let president, resident, outsider, otherPresident, community, otherCommunity;
+
+afterEach(() => vi.restoreAllMocks());
 
 async function createUser(name, role = 'resident') {
   return User.create({ name, email: `${name}@example.com`, passwordHash: 'test', role });
@@ -106,6 +108,29 @@ describe('POST /api/notices', () => {
     expect((await publish(resident, { title: 'Aviso', body: 'Texto' })).status).toBe(403);
   });
 
+  it.each(['traspaso', 'archivo'])(
+    'rechaza publicar si hay un %s después de comprobar el permiso',
+    async (change) => {
+      const originalFindOne = Community.findOne.bind(Community);
+      vi.spyOn(Community, 'findOne').mockImplementationOnce((...args) => {
+        const query = originalFindOne(...args);
+        const originalExec = query.exec.bind(query);
+        query.exec = async () => {
+          const previous = await originalExec();
+          await Community.updateOne(
+            { _id: community.id },
+            change === 'traspaso' ? { presidentId: resident.id } : { archivedAt: new Date() },
+          );
+          return previous;
+        };
+        return query;
+      });
+      const res = await publish(president, { title: 'Aviso tardío', body: 'No se debe guardar' });
+      expect(res.status).toBe(403);
+      expect(await Notice.countDocuments()).toBe(0);
+    },
+  );
+
   it('impide publicar sin comunidad o en una comunidad archivada (403)', async () => {
     expect((await publish(outsider, { title: 'Aviso', body: 'Texto' })).status).toBe(403);
 
@@ -168,6 +193,32 @@ describe('GET /api/notices', () => {
 
     const second = await session(president).get('/api/notices?limit=2&page=2').expect(200);
     expect(second.body.notices.map((n) => n.title)).toEqual(['Antiguo']);
+  });
+
+  it('mantiene un orden estable entre páginas con avisos de la misma fecha', async () => {
+    await Notice.deleteMany({ communityId: community.id });
+    const timestamp = new Date('2026-12-10T10:00:00Z');
+    const saved = await Notice.insertMany(
+      Array.from({ length: 23 }, (_, index) => ({
+        communityId: community.id,
+        authorId: president.id,
+        title: 'Aviso ' + index,
+        body: 'Contenido',
+        isUrgent: index < 3,
+        createdAt: timestamp,
+      })),
+    );
+    const first = await session(resident).get('/api/notices').expect(200);
+    const second = await session(resident).get('/api/notices?page=2&limit=20').expect(200);
+    expect(first.body.pagination).toEqual({ page: 1, limit: 20, total: 23, totalPages: 2 });
+    expect(second.body.notices).toHaveLength(3);
+    const ids = [...first.body.notices, ...second.body.notices].map((n) => n.id);
+    expect(new Set(ids).size).toBe(23);
+    expect(ids).toEqual(
+      saved
+        .sort((a, b) => Number(b.isUrgent) - Number(a.isUrgent) || b.id.localeCompare(a.id))
+        .map((n) => n.id),
+    );
   });
 
   it('filtra por urgencia', async () => {

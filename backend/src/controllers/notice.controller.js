@@ -1,3 +1,5 @@
+import mongoose from 'mongoose';
+import { Community } from '../models/Community.js';
 import { Notice } from '../models/Notice.js';
 import { AppError } from '../utils/AppError.js';
 import { listNoticesQuerySchema } from '../validators/notice.schemas.js';
@@ -50,10 +52,27 @@ export async function listNotices(req, res) {
 // POST /api/notices
 // Solo la presidencia publica avisos (lo comprueba requireCommunityRole en la ruta).
 export async function createNotice(req, res) {
-  const notice = await Notice.create({
-    ...req.body,
-    communityId: req.community._id,
-    authorId: req.user._id,
+  const notice = await mongoose.connection.transaction(async (session) => {
+    // Coordina la publicación con la baja y el traspaso de presidencia.
+    const community = await Community.updateOne(
+      { _id: req.community._id, presidentId: req.user._id, archivedAt: null },
+      { $currentDate: { updatedAt: true } },
+      { session, timestamps: false },
+    );
+    if (!community.matchedCount) {
+      throw new AppError(403, 'Solo la presidencia de una comunidad activa puede publicar avisos');
+    }
+    const [created] = await Notice.create(
+      [
+        {
+          ...req.body,
+          communityId: req.community._id,
+          authorId: req.user._id,
+        },
+      ],
+      { session },
+    );
+    return created;
   });
   res.status(201).json({ notice: toNoticeJSON(notice) });
 }
