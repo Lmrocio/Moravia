@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { Community } from '../models/Community.js';
 import { Dwelling } from '../models/Dwelling.js';
 import { Invitation } from '../models/Invitation.js';
+import { Notice } from '../models/Notice.js';
 import { Ticket } from '../models/Ticket.js';
 import { MEMBERSHIP_STATUS, ROLES, User } from '../models/User.js';
 import { AppError } from '../utils/AppError.js';
@@ -18,7 +19,7 @@ export async function exportMyData(req, res) {
   const [community, dwelling, tickets] = await Promise.all([
     user.communityId ? Community.findById(user.communityId) : null,
     user.dwellingId ? Dwelling.findById(user.dwellingId) : null,
-    Ticket.find({ $or: [{ authorId: user._id }, { 'messages.authorId': user._id }] })
+    Ticket.find({ $or: [{ authorId: user._id }, { 'messages.senderId': user._id }] })
       .sort({ createdAt: 1, _id: 1 })
       .lean(),
   ]);
@@ -36,8 +37,8 @@ export async function exportMyData(req, res) {
     incidents: tickets.map(({ _id, authorId, messages, ...ticket }) => {
       const ownTicket = authorId.equals(user._id);
       const ownMessages = messages
-        .filter((message) => ownTicket || message.authorId.equals(user._id))
-        .map(({ authorId: senderId, body, createdAt }) => ({
+        .filter((message) => ownTicket || message.senderId.equals(user._id))
+        .map(({ senderId, body, createdAt }) => ({
           sentByMe: senderId.equals(user._id),
           body,
           createdAt,
@@ -104,6 +105,7 @@ async function closeCommunityWithoutSuccessor(president, session) {
     await Community.updateOne({ _id: community._id }, { archivedAt: new Date() }, { session });
     return;
   }
+  await Notice.deleteMany({ communityId: community._id }, { session });
   await Dwelling.deleteMany({ communityId: community._id }, { session });
   await Community.deleteOne({ _id: community._id }, { session });
 }

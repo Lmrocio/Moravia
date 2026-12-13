@@ -117,15 +117,15 @@ describe('GET /api/users/me/export', () => {
       ...closedTicket,
       communityId,
       authorId: president.user.id,
-      messages: [{ authorId: resident.user.id, body: 'Aviso recibido' }],
+      messages: [{ senderId: resident.user.id, senderRole: 'resident', body: 'Aviso recibido' }],
     });
     const replied = await Ticket.create({
       ...closedTicket,
       communityId,
       authorId: resident.user.id,
       messages: [
-        { authorId: resident.user.id, body: 'Consulta privada' },
-        { authorId: president.user.id, body: 'Ya se ha arreglado' },
+        { senderId: resident.user.id, senderRole: 'resident', body: 'Consulta privada' },
+        { senderId: president.user.id, senderRole: 'president', body: 'Ya se ha arreglado' },
       ],
     });
     await Ticket.create({ ...closedTicket, communityId, authorId: other.user.id });
@@ -294,15 +294,15 @@ describe('Baja del presidente', () => {
       ...closedTicket,
       communityId,
       authorId: president.user.id,
-      messages: [{ authorId: president.user.id, body: 'Ticket cerrado' }],
+      messages: [{ senderId: president.user.id, senderRole: 'president', body: 'Ticket cerrado' }],
     });
 
     await deleteAccount(president).expect(204);
 
-    const saved = await Ticket.findById(ticket._id).populate('authorId communityId messages.authorId');
+    const saved = await Ticket.findById(ticket._id).populate('authorId communityId messages.senderId');
     expect(saved.status).toBe('resuelta');
     expect(saved.authorId.name).toBe('Usuario eliminado');
-    expect(saved.messages[0].authorId.id).toBe(president.user.id);
+    expect(saved.messages[0].senderId.id).toBe(president.user.id);
     expect(saved.communityId.archivedAt).toBeInstanceOf(Date);
     expect(await Dwelling.exists({ _id: dwelling._id })).not.toBeNull();
     expect(await Invitation.countDocuments({ communityId })).toBe(0);

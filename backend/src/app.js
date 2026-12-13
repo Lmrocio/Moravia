@@ -9,6 +9,10 @@ import authRoutes from './routes/auth.routes.js';
 import communityRoutes from './routes/community.routes.js';
 import userRoutes from './routes/user.routes.js';
 import invitationRoutes from './routes/invitation.routes.js';
+import ticketRoutes from './routes/ticket.routes.js';
+import pollRoutes from './routes/poll.routes.js';
+import incidentRoutes from './routes/incident.routes.js';
+import noticeRoutes from './routes/notice.routes.js';
 
 const app = express();
 
@@ -34,6 +38,10 @@ app.use('/api/auth', authRoutes);
 app.use('/api/communities', communityRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/invitations', invitationRoutes);
+app.use('/api/tickets', ticketRoutes);
+app.use('/api/polls', pollRoutes);
+app.use('/api/incidents', incidentRoutes);
+app.use('/api/notices', noticeRoutes);
 
 app.use(notFound);
 app.use(errorHandler);
