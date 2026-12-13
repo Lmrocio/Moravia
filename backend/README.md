@@ -214,11 +214,15 @@ Cada consulta devuelve `id`, `communityId`, `question`, `options` (`id` y `label
 
 **Ciclo de vida.** El presidente crea la consulta, que queda abierta al momento. Se cierra cuando el presidente la cierra a mano o cuando pasa su `closesAt`; el servidor lo comprueba en cada petición. Las opciones no se pueden cambiar después de crearla. Se puede crear una consulta de 2 a 10 opciones distintas, con una fecha de cierre futura y como mucho a un año vista.
 
+El cierre por fecha se persiste al leer una consulta vencida antes de contar las papeletas. Cada voto realiza una escritura sobre la consulta dentro de su transacción: así se coordina con el cierre manual y por fecha. Si el cierre gana, el voto recibe `409` sin guardar participación ni papeleta; si el voto gana, el cierre espera a que se confirme y lo incluye en el recuento. Los resultados publicados no pueden recibir votos posteriores. Crear y cerrar también revalidan la presidencia y la comunidad activa dentro de una transacción para coordinarse con un traspaso o una baja.
+
 **Un voto por vivienda.** Vota la vivienda, no la persona: hace falta una vivienda validada en la comunidad. El voto se guarda con `session.withTransaction` en dos colecciones:
 - `participations` guarda **qué vivienda** ha votado, sin la opción. Su índice único `(pollId, dwellingId)` rechaza los votos duplicados, también los que llegan a la vez (`409`).
 - `ballots` guarda **qué opción** se ha elegido, sin usuario ni vivienda. Su `_id` es un UUID aleatorio y no un `ObjectId`, que incluiría la hora y permitiría emparejarla con la participación.
 
 Si cualquiera de las dos escrituras falla, la transacción revierte las dos. El índice único se crea al arrancar la API, antes de aceptar peticiones.
+
+Se comprueba que la vivienda existe y pertenece a la comunidad y que la cuenta sigue validada y vinculada al votar. `hasParticipated` es `null` si no existe una vivienda válida. La coordinación incrementa versiones internas de la cuenta y la consulta sin actualizar sus fechas, para no añadir marcas de tiempo de voto a esos documentos.
 
 **Privacidad.** Separar la participación de la papeleta reduce la vinculación directa, pero no garantiza el anonimato absoluto: en comunidades pequeñas, el recuento o el momento del voto pueden permitir deducciones. Por eso los resultados solo se muestran al cerrar la consulta. Un vecino de otra comunidad recibe `403` al consultar o votar.
 

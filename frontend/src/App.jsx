@@ -5,6 +5,7 @@ import { demoApi } from './demo.js';
 import Incidents from './Incidents.jsx';
 import { Join, MembershipRequests } from './Membership.jsx';
 import HomePage from './components/home/HomePage.jsx';
+import CommunityPolls from './components/polls/CommunityPolls.jsx';
 import CommunityWizard from './components/community/CommunityWizard.jsx';
 import { AccessDialog, WelcomeDialog } from './components/auth/AccessDialog.jsx';
 import InvitationDialog from './components/auth/InvitationDialog.jsx';
@@ -445,7 +446,10 @@ export default function App() {
               </section>
             )}
             {user.communityId && user.membershipStatus === 'validated' && !DEMO && (
-              <Incidents api={api} />
+              <>
+                <Incidents api={api} />
+                <CommunityPolls api={api} user={user} />
+              </>
             )}
           </>
         ) : (

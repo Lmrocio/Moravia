@@ -12,6 +12,16 @@ Configura el backend con una base de datos de pruebas separada, por ejemplo `mor
 
 Si alojas la demo para la entrega, configura el acceso al frontend y a la API para el equipo y el tutor. El aviso de datos ficticios es informativo. Usa credenciales exclusivas del entorno y evita compartir los QR fuera de la prueba.
 
+## Consultas vecinales
+
+El panel de los miembros validados incluye las consultas de su comunidad. El listado y el detalle se obtienen de `/api/polls`; el botón de actualizar permite comprobar nuevos votos, cierres y resultados. No se muestran recuentos ni porcentajes mientras la consulta está abierta.
+
+La presidencia puede publicar una pregunta con entre 2 y 10 opciones diferentes y una fecha de cierre opcional, o cerrar una consulta con confirmación. Los vecinos con vivienda validada pueden seleccionar una opción y enviar una única respuesta por vivienda. La presidencia sin vivienda puede gestionar consultas, pero necesita una vivienda válida para votar. Al cerrar se muestran el total, el recuento por opción y porcentajes redondeados; una consulta sin votos tiene un estado específico.
+
+La interfaz explica que el registro de participación y la opción elegida se guardan por separado, sin prometer anonimato absoluto. Conserva el borrador o la selección ante errores de red, actualiza el estado tras conflictos y retira los datos o la gestión al perder acceso. Las consultas necesitan backend y no se simulan en el modo de demostración sin servidor.
+
+La cobertura y los pasos de comprobación están en [Pruebas de consultas y votación](../docs/pruebas/consultas-votacion.md).
+
 ## Configuración
 
 En desarrollo, ejecuta el backend en el puerto 4000 y después:

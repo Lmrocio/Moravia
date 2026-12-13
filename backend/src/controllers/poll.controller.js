@@ -1,9 +1,10 @@
 import mongoose from 'mongoose';
 import { Ballot } from '../models/Ballot.js';
 import { Community } from '../models/Community.js';
+import { Dwelling } from '../models/Dwelling.js';
 import { Participation } from '../models/Participation.js';
 import { POLL_STATUS, Poll, isPollClosed } from '../models/Poll.js';
-import { MEMBERSHIP_STATUS } from '../models/User.js';
+import { MEMBERSHIP_STATUS, User } from '../models/User.js';
 import { AppError } from '../utils/AppError.js';
 
 // Comprueba que el usuario es un vecino validado de una comunidad activa.
@@ -43,8 +44,38 @@ async function countResults(poll) {
   return poll.options.map((o) => ({ id: o.id, label: o.label, count: byOption.get(o.id) ?? 0 }));
 }
 
+async function assertPresidency(communityId, userId, session) {
+  const guard = await Community.updateOne(
+    { _id: communityId, presidentId: userId, archivedAt: null },
+    { $inc: { __v: 1 } },
+    { session, timestamps: false },
+  );
+  if (!guard.matchedCount)
+    throw new AppError(
+      403,
+      'Solo la presidencia de una comunidad activa puede realizar esta acción',
+    );
+}
+
+async function getDwellingId(user, communityId) {
+  return user.dwellingId && (await Dwelling.exists({ _id: user.dwellingId, communityId }))
+    ? user.dwellingId
+    : null;
+}
+
 async function toPollJSON(poll, hasParticipated) {
-  const closed = isPollClosed(poll);
+  if (poll.status === POLL_STATUS.OPEN && isPollClosed(poll)) {
+    // El cierre por fecha escribe el mismo documento que bloquea cada voto.
+    // Así espera a los votos aceptados antes del plazo antes de publicar resultados.
+    const closedPoll = await Poll.findOneAndUpdate(
+      { _id: poll._id, status: POLL_STATUS.OPEN, closesAt: { $lte: new Date() } },
+      { $set: { status: POLL_STATUS.CLOSED, closedAt: poll.closesAt } },
+      { new: true },
+    );
+    poll = closedPoll ?? (await Poll.findById(poll._id));
+    if (!poll) throw new AppError(404, 'Consulta no encontrada');
+  }
+  const closed = poll.status === POLL_STATUS.CLOSED;
   const results = closed ? await countResults(poll) : null;
   return {
     id: String(poll._id),
@@ -69,15 +100,25 @@ export async function createPoll(req, res) {
   if (!isPresident) throw new AppError(403, 'Solo la presidencia puede crear consultas');
 
   const { question, options, closesAt } = req.body;
-  const poll = await Poll.create({
-    communityId: community._id,
-    authorId: req.user._id,
-    question,
-    options: options.map((label, index) => ({ id: `opcion-${index + 1}`, label })),
-    closesAt: closesAt ?? null,
+  const poll = await mongoose.connection.transaction(async (session) => {
+    await assertPresidency(community._id, req.user._id, session);
+    const [created] = await Poll.create(
+      [
+        {
+          communityId: community._id,
+          authorId: req.user._id,
+          question,
+          options: options.map((label, index) => ({ id: `opcion-${index + 1}`, label })),
+          closesAt: closesAt ?? null,
+        },
+      ],
+      { session },
+    );
+    return created;
   });
 
-  res.status(201).json({ poll: await toPollJSON(poll, req.user.dwellingId ? false : null) });
+  const dwellingId = await getDwellingId(req.user, community._id);
+  res.status(201).json({ poll: await toPollJSON(poll, dwellingId ? false : null) });
 }
 
 // GET /api/polls
@@ -86,7 +127,7 @@ export async function listPolls(req, res) {
   const { community } = await getMembership(req.user);
   const polls = await Poll.find({ communityId: community._id }).sort({ createdAt: -1, _id: -1 });
 
-  const dwellingId = req.user.dwellingId;
+  const dwellingId = await getDwellingId(req.user, community._id);
   const participated = dwellingId
     ? new Set(
         (
@@ -106,7 +147,7 @@ export async function listPolls(req, res) {
 // GET /api/polls/:id
 export async function getPoll(req, res) {
   const { poll } = await findCommunityPoll(req);
-  const dwellingId = req.user.dwellingId;
+  const dwellingId = await getDwellingId(req.user, poll.communityId);
   const hasParticipated = dwellingId
     ? Boolean(await Participation.exists({ pollId: poll._id, dwellingId }))
     : null;
@@ -114,26 +155,29 @@ export async function getPoll(req, res) {
 }
 
 // PATCH /api/polls/:id/close
-// Cierre manual. Una consulta con fecha de cierre ya pasada también se puede cerrar
-// aquí para dejar constancia; si ya estaba cerrada a mano, devuelve 409.
+// Cierre manual. Si el cierre manual o por fecha ya se ha guardado, devuelve 409.
 export async function closePoll(req, res) {
   const { poll, isPresident } = await findCommunityPoll(req);
   if (!isPresident) throw new AppError(403, 'Solo la presidencia puede cerrar consultas');
 
-  const now = new Date();
-  // La condición evita cerrar dos veces si llegan dos peticiones a la vez.
-  const closed = await Poll.findOneAndUpdate(
-    { _id: poll._id, status: POLL_STATUS.OPEN },
-    {
-      status: POLL_STATUS.CLOSED,
-      closedAt: poll.closesAt && poll.closesAt <= now ? poll.closesAt : now,
-    },
-    { new: true },
-  );
-  if (!closed) throw new AppError(409, 'La consulta ya estaba cerrada');
+  const closed = await mongoose.connection.transaction(async (session) => {
+    await assertPresidency(poll.communityId, req.user._id, session);
+    const now = new Date();
+    const result = await Poll.findOneAndUpdate(
+      { _id: poll._id, status: POLL_STATUS.OPEN },
+      {
+        status: POLL_STATUS.CLOSED,
+        closedAt: poll.closesAt && poll.closesAt <= now ? poll.closesAt : now,
+      },
+      { new: true, session },
+    );
+    if (!result) throw new AppError(409, 'La consulta ya estaba cerrada');
+    return result;
+  });
 
-  const hasParticipated = req.user.dwellingId
-    ? Boolean(await Participation.exists({ pollId: poll._id, dwellingId: req.user.dwellingId }))
+  const dwellingId = await getDwellingId(req.user, poll.communityId);
+  const hasParticipated = dwellingId
+    ? Boolean(await Participation.exists({ pollId: poll._id, dwellingId }))
     : null;
   res.json({ poll: await toPollJSON(closed, hasParticipated) });
 }
@@ -155,11 +199,42 @@ export async function vote(req, res) {
   const session = await mongoose.startSession();
   try {
     await session.withTransaction(async () => {
+      // Coordina el voto con la baja y la pérdida de vinculación del usuario.
+      // Se incrementan versiones internas sin guardar nuevas fechas de voto.
+      const voter = await User.updateOne(
+        {
+          _id: req.user._id,
+          deletedAt: null,
+          communityId: poll.communityId,
+          membershipStatus: MEMBERSHIP_STATUS.VALIDATED,
+          dwellingId,
+        },
+        { $inc: { __v: 1 } },
+        { session, timestamps: false },
+      );
+      const dwelling = await Dwelling.exists({
+        _id: dwellingId,
+        communityId: poll.communityId,
+      }).session(session);
+      if (!voter.matchedCount || !dwelling)
+        throw new AppError(403, 'Necesitas una vivienda validada de esta comunidad para votar');
       // El plazo se vuelve a comprobar dentro de la transacción por si se ha cerrado justo antes.
       const current = await Poll.findById(poll._id).session(session);
       if (!current || isPollClosed(current)) {
         throw new AppError(409, 'La consulta está cerrada');
       }
+      // Una lectura aislada no impide que un cierre concurrente se confirme.
+      // Esta escritura obliga a serializar el voto con ambos tipos de cierre.
+      const open = await Poll.updateOne(
+        {
+          _id: poll._id,
+          status: POLL_STATUS.OPEN,
+          $or: [{ closesAt: null }, { closesAt: { $gt: new Date() } }],
+        },
+        { $inc: { __v: 1 } },
+        { session, timestamps: false },
+      );
+      if (!open.matchedCount) throw new AppError(409, 'La consulta está cerrada');
       // El índice único (pollId, dwellingId) rechaza el segundo voto de la vivienda.
       await Participation.create([{ pollId: poll._id, dwellingId }], { session });
       await Ballot.create([{ pollId: poll._id, optionId }], { session });

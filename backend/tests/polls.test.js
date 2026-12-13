@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import app from '../src/app.js';
 import { Ballot } from '../src/models/Ballot.js';
 import { Community } from '../src/models/Community.js';
@@ -10,6 +10,11 @@ import { User } from '../src/models/User.js';
 import { signToken } from '../src/utils/auth.js';
 
 let president, ana, luis, marta, outsider, otherResident, community, otherCommunity;
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
 
 async function createUser(name, role = 'resident') {
   return User.create({ name, email: `${name}@example.com`, passwordHash: 'test', role });
@@ -147,6 +152,28 @@ describe('POST /api/polls', () => {
 });
 
 describe('POST /api/polls/:id/votes', () => {
+  it('rechaza una vivienda que no pertenece a la comunidad y no revela participación válida', async () => {
+    const poll = await createPoll();
+    // otherResident se vuelve a leer porque la vinculación se guardó tras crear el fixture.
+    const foreign = await User.findById(otherResident.id);
+    await User.updateOne({ _id: foreign.id }, { dwellingId: null });
+    await User.updateOne({ _id: ana.id }, { dwellingId: foreign.dwellingId });
+    expect((await vote(ana, poll.id, 'opcion-1')).status).toBe(403);
+    const response = await session(ana)
+      .get('/api/polls/' + poll.id)
+      .expect(200);
+    expect(response.body.poll.hasParticipated).toBeNull();
+    expect(await Participation.countDocuments()).toBe(0);
+    expect(await Ballot.countDocuments()).toBe(0);
+  });
+
+  it('no añade fechas de voto a la cuenta ni a la consulta', async () => {
+    const poll = await createPoll();
+    const before = await User.findById(ana.id);
+    expect((await vote(ana, poll.id, 'opcion-1')).status).toBe(201);
+    expect((await User.findById(ana.id)).updatedAt).toEqual(before.updatedAt);
+    expect((await Poll.findById(poll.id)).updatedAt).toEqual(poll.updatedAt);
+  });
   it('guarda la participación y la papeleta por separado', async () => {
     const poll = await createPoll();
     const res = await vote(ana, poll.id, 'opcion-1');
@@ -244,6 +271,111 @@ describe('Acceso entre comunidades', () => {
 });
 
 describe('Cierre y resultados', () => {
+  it.each(['crear', 'cerrar'])(
+    'revalida la presidencia al %s tras un traspaso entre comprobaciones',
+    async (action) => {
+      const poll = await createPoll();
+      const findOne = Community.findOne.bind(Community);
+      vi.spyOn(Community, 'findOne').mockImplementationOnce((...args) => {
+        const query = findOne(...args);
+        const exec = query.exec.bind(query);
+        query.exec = async () => {
+          const snapshot = await exec();
+          await Community.updateOne({ _id: community.id }, { presidentId: ana.id });
+          return snapshot;
+        };
+        return query;
+      });
+      const response =
+        action === 'crear'
+          ? await send(president, 'post', '/api/polls', {
+              question: '¿Otra consulta?',
+              options: ['Sí', 'No'],
+            })
+          : await send(president, 'patch', '/api/polls/' + poll.id + '/close');
+      expect(response.status).toBe(403);
+      expect(await Poll.countDocuments()).toBe(1);
+      expect((await Poll.findById(poll.id)).status).toBe('open');
+    },
+  );
+  it.each(['manual', 'fecha'])(
+    'incluye el voto que gana antes de publicar el cierre por %s',
+    async (kind) => {
+      const now = new Date();
+      const poll = await createPoll(
+        kind === 'fecha' ? { closesAt: new Date(now.getTime() + 60000) } : {},
+      );
+      const deferred = () => {
+        let resolve;
+        const promise = new Promise((done) => {
+          resolve = done;
+        });
+        return { promise, resolve };
+      };
+      const entered = deferred(),
+        release = deferred(),
+        closing = deferred();
+      const originalCreate = Participation.create.bind(Participation);
+      vi.spyOn(Participation, 'create').mockImplementationOnce(async (...args) => {
+        entered.resolve();
+        await release.promise;
+        return originalCreate(...args);
+      });
+      const pendingVote = vote(ana, poll.id, 'opcion-1');
+      await entered.promise;
+      const originalClose = Poll.findOneAndUpdate.bind(Poll);
+      vi.spyOn(Poll, 'findOneAndUpdate').mockImplementation((...args) => {
+        closing.resolve();
+        return originalClose(...args);
+      });
+      if (kind === 'fecha') {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date(now.getTime() + 61000));
+      }
+      const pendingClose =
+        kind === 'manual'
+          ? send(president, 'patch', '/api/polls/' + poll.id + '/close')
+          : session(luis)
+              .get('/api/polls/' + poll.id)
+              .then((response) => response);
+      try {
+        await closing.promise;
+      } finally {
+        release.resolve();
+      }
+      const [voted, closed] = await Promise.all([pendingVote, pendingClose]);
+      expect(voted.status).toBe(201);
+      expect(closed.status).toBe(200);
+      expect(closed.body.poll).toMatchObject({ status: 'closed', totalVotes: 1 });
+      expect(await Ballot.countDocuments()).toBe(1);
+      expect((await Poll.findById(poll.id)).status).toBe('closed');
+      expect((await vote(luis, poll.id, 'opcion-2')).status).toBe(409);
+    },
+  );
+  it('rechaza el voto si el cierre gana después de la lectura de la transacción', async () => {
+    const poll = await createPoll();
+    const original = Poll.findById.bind(Poll);
+    let closedResponse;
+    vi.spyOn(Poll, 'findById').mockImplementation((...args) => {
+      const query = original(...args);
+      const exec = query.exec.bind(query);
+      query.exec = async () => {
+        const document = await exec();
+        if (query.getOptions().session && !closedResponse) {
+          closedResponse = await send(president, 'patch', '/api/polls/' + poll.id + '/close');
+        }
+        return document;
+      };
+      return query;
+    });
+    const response = await vote(ana, poll.id, 'opcion-1');
+    expect(closedResponse.status).toBe(200);
+    expect(closedResponse.body.poll.totalVotes).toBe(0);
+    expect(response.status).toBe(409);
+    expect(await Participation.countDocuments()).toBe(0);
+    expect(await Ballot.countDocuments()).toBe(0);
+  });
+
   it('no muestra resultados mientras está abierta y los agrega al cerrar', async () => {
     const poll = await createPoll();
     expect((await vote(ana, poll.id, 'opcion-1')).status).toBe(201);
@@ -286,5 +418,6 @@ describe('Cierre y resultados', () => {
       ],
       totalVotes: 1,
     });
+    expect((await Poll.findById(poll.id)).status).toBe('closed');
   });
 });
