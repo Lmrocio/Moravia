@@ -14,6 +14,7 @@ API REST de Moravía con Node.js, Express 5 y MongoDB (Mongoose 8).
 - [Autenticación](#autenticación)
 - [Comunidades e invitaciones](#comunidades-e-invitaciones)
 - [Datos personales (RGPD)](#datos-personales-rgpd)
+- [Tablón comunal](#tablón-comunal)
 - [Incidencias y fotos](#incidencias-y-fotos)
 - [Estructura](#estructura)
 - [Modelos](#modelos)
@@ -158,6 +159,19 @@ La exportación incluye las incidencias presentadas por el usuario y su conversa
 La baja y la creación de una comunidad se ejecutan en transacciones: si coinciden en el tiempo, nunca queda una comunidad cuyo presidente ha eliminado su cuenta.
 
 
+## Tablón comunal:
+
+| Método | Ruta | Quién | Descripción |
+| --- | --- | --- | --- |
+| `GET` | `/api/notices` | Vecino validado o presidente | Devuelve `{ notices, pagination }` con los avisos de su comunidad: primero los urgentes y, dentro de cada grupo, del más reciente al más antiguo. Admite `?page=1&limit=20` (máximo 50) y `?urgent=true` o `false`. `200`, `400`, `401`, `403`. |
+| `POST` | `/api/notices` | Presidente de la comunidad | Publica `{ "title": "…", "body": "…", "isUrgent": false }` y devuelve `{ notice }`. `201`, `400`, `401`, `403`. |
+
+Cada aviso devuelve `id`, `communityId`, `authorId`, `title` (hasta 120 caracteres), `body` (hasta 3000), `isUrgent` y `createdAt`. La comunidad sale siempre de la sesión: el cliente no puede elegirla ni leer avisos de otra finca.
+
+**Permisos.** El middleware `requireCommunityRole` comprueba que el usuario es un vecino validado de una comunidad activa y que tiene el rol necesario. El rol de presidente se confirma con el `presidentId` de la comunidad, no solo con el campo `role` del usuario. Un vecino que intenta publicar recibe `403` antes de que se valide el aviso. El `POST` requiere `X-CSRF-Token`.
+
+Si el presidente se da de baja y la comunidad se borra por no tener incidencias, sus avisos se borran con ella. Si la comunidad se archiva, se conservan.
+
 ## Incidencias y fotos:
 
 | Método | Ruta | Quién | Descripción |
@@ -195,8 +209,8 @@ backend/
 │   ├── server.js              # conexión a la base de datos y arranque
 │   ├── config/                # variables de entorno, conexión a MongoDB y Cloudinary
 │   ├── controllers/           # lógica de cada endpoint
-│   ├── middlewares/           # validación, errores, sesión, CSRF y subida de fotos
-│   ├── models/                # esquemas de Mongoose (User, Community, Dwelling, Invitation, Ticket)
+│   ├── middlewares/           # validación, errores, sesión, CSRF, subida de fotos y permisos por comunidad
+│   ├── models/                # esquemas de Mongoose (User, Community, Dwelling, Invitation, Ticket, Notice)
 │   ├── routes/                # definición de rutas
 │   ├── utils/                 # contraseñas, JWT, cookies, tokens, viviendas, imágenes y AppError
 │   └── validators/            # esquemas de Zod para validar peticiones
@@ -208,5 +222,6 @@ backend/
 - **User:** `name`, `email` (único y en minúsculas), `passwordHash` (no se devuelve nunca), `role` (`president` | `resident`), `communityId` y `dwellingId`, `membershipStatus` (`none` | `pending` | `validated` | `rejected`) y `deletedAt` (fecha de eliminación de la cuenta o null). Cada vivienda puede estar vinculada a una sola cuenta.
 - **Community:** `name`, `address`, `presidentId`.
 - **Dwelling:** `communityId`, `floor` (0 = planta baja), `door`, `label` (`Bajo A`, `1º B`…). Índice único `(communityId, label)`.
+- **Notice:** `communityId`, `authorId`, `title`, `body`, `isUrgent` (por defecto `false`) y `createdAt`/`updatedAt`. Índice por comunidad, urgencia y fecha.
 - **Invitation:** `communityId` (única por comunidad), `tokenHash` (SHA-256), `createdBy`, `expiresAt` (índice TTL).
-- **Ticket:** `communityId`, `authorId`, `title`, `description`, `category`, `status` (`pendiente` | `en_tramite` | `resuelta`), `imageId` (public_id de la foto en Cloudinary o null) y `messages` (`senderId`, `senderRole` (`resident` | `president`), `body` y `createdAt`). Índices por comunidad y estado, por autor y por emisor de los mensajes.
+- **Ticket:** `communityId`, `authorId`, `title`, `description`, `category`, `status` (`pendiente` | `en_tramite` | `resuelta`), `imageId` (public_id de la foto en Cloudinary o null) y `messages` (`authorId`, `body`, `createdAt`). Índices por comunidad y estado, por autor y por autor de los mensajes.
