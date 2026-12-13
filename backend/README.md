@@ -250,4 +250,4 @@ backend/
 - **Dwelling:** `communityId`, `floor` (0 = planta baja), `door`, `label` (`Bajo A`, `1º B`…). Índice único `(communityId, label)`.
 - **Notice:** `communityId`, `authorId`, `title`, `body`, `isUrgent` (por defecto `false`) y `createdAt`/`updatedAt`. Índice por comunidad, urgencia y fecha.
 - **Invitation:** `communityId` (única por comunidad), `tokenHash` (SHA-256), `createdBy`, `expiresAt` (índice TTL).
-- **Ticket:** `communityId`, `authorId`, `title`, `description`, `category`, `status` (`pendiente` | `en_tramite` | `resuelta`), `imageId` (public_id de la foto en Cloudinary o null) y `messages` (`authorId`, `body`, `createdAt`). Índices por comunidad y estado, por autor y por autor de los mensajes.
+- **Ticket:** `communityId`, `authorId`, `title`, `description`, `category`, `status` (`pendiente` | `en_tramite` | `resuelta`), `imageId` (public_id de la foto en Cloudinary o null) y `messages` (`senderId`, `senderRole` (`resident` | `president`), `body` y `createdAt`). Índices por comunidad y estado, por autor y por emisor de los mensajes.
