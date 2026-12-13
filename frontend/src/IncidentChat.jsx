@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { incidentStatuses } from './IncidentComponents.jsx';
 import './incident-chat.css';
 
 const EMPTY_MESSAGES = [];
@@ -27,7 +28,7 @@ function MessageBubble({ message, currentUserId }) {
       }).format(date);
   return (
     <li className={`incident-message-row${mine ? ' incident-message-row--mine' : ''}`}>
-      <article className={`incident-message incident-message--${mine ? 'mine' : 'other'}`}>
+      <article className={`incident-message incident-message--${message.senderRole}`}>
         <strong>{sender}</strong>
         <p>{message.body}</p>
         <time dateTime={Number.isNaN(date.getTime()) ? undefined : date.toISOString()}>
@@ -56,21 +57,25 @@ function Conversation({
   const [sendError, setSendError] = useState('');
   const [refreshError, setRefreshError] = useState('');
   const listRef = useRef(null);
+  const headingId = useId();
+  const inputId = useId();
   const serverIds = new Set(messages.map((message) => String(message.id)));
   const displayed = [
     ...messages,
     ...confirmed.filter((message) => !serverIds.has(String(message.id))),
-  ];
+  ].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+  const lastMessageId = displayed.at(-1)?.id;
+  const messageCount = displayed.length;
 
   useEffect(() => {
     const list = listRef.current;
     if (list) list.scrollTop = list.scrollHeight;
-  }, [messages, confirmed]);
+  }, [lastMessageId, messageCount]);
 
   async function send(event) {
     event.preventDefault();
     const body = draft.trim();
-    if (!body || !onSend || sending) return;
+    if (!body || body.length > 1000 || !onSend || sending) return;
     setSending(true);
     setSendError('');
     try {
@@ -80,9 +85,13 @@ function Conversation({
       }
       setConfirmed((current) => [...current.filter((message) => message.id !== saved.id), saved]);
       setDraft('');
-    } catch {
+    } catch (error) {
       setSendError(
-        'No se ha podido enviar el mensaje. Comprueba tu conexión e inténtalo de nuevo.',
+        error.status === 409
+          ? 'La conversación ha alcanzado el máximo de mensajes.'
+          : error.status === 401 || error.status === 403
+            ? 'Tu sesión ha caducado o ya no tienes acceso a esta conversación.'
+            : 'No se ha podido enviar el mensaje. Comprueba tu conexión e inténtalo de nuevo.',
       );
     } finally {
       setSending(false);
@@ -105,17 +114,19 @@ function Conversation({
   }
 
   return (
-    <section className="incident-chat" aria-labelledby="incident-chat-title">
+    <section className="incident-chat" aria-labelledby={headingId}>
       {onBack && (
         <button className="incident-chat-link" type="button" onClick={onBack}>
           Detalle de incidencia
         </button>
       )}
       <header className="incident-chat-heading">
-        <h2 id="incident-chat-title">Conversación</h2>
+        <h2 id={headingId}>Conversación</h2>
         <p>
           {incident.title}
-          {incident.status ? ` · ${incident.status}` : ''}
+          {incident.status
+            ? ` · ${incidentStatuses.find(([value]) => value === incident.status)?.[1] || incident.status}`
+            : ''}
         </p>
       </header>
       <p className="incident-chat-private">
@@ -166,15 +177,17 @@ function Conversation({
         </p>
       )}
       <form className="incident-chat-form" onSubmit={send}>
-        <label htmlFor="incident-chat-message">Escribir mensaje</label>
+        <label htmlFor={inputId}>Escribir mensaje</label>
         <textarea
-          id="incident-chat-message"
+          id={inputId}
+          maxLength={1000}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           placeholder="Escribe un mensaje…"
           rows={3}
           disabled={sending || !onSend}
         />
+        <p className="incident-chat-count">{draft.length}/1000 caracteres</p>
         {!onSend && (
           <p className="incident-chat-unavailable">El envío de mensajes aún no está disponible.</p>
         )}

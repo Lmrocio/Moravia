@@ -1,10 +1,81 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import IncidentForm from './IncidentForm.jsx';
+import IncidentConversation from './IncidentConversation.jsx';
+import { IncidentCard, IncidentStatus, categoryLabels } from './IncidentComponents.jsx';
 import './incident-preview.css';
 
-export default function Incidents({ api }) {
+function IncidentList({ api, onOpen, onCreate, onBack }) {
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    let active = true;
+    api('/api/incidents')
+      .then((data) => {
+        if (!Array.isArray(data?.incidents)) throw new Error('Respuesta inválida');
+        if (active) {
+          setItems(data.incidents);
+          setError(false);
+        }
+      })
+      .catch(() => {
+        if (active) setError(true);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [api, revision]);
+
+  return (
+    <>
+      <button className="incident-text-link" onClick={onBack}>
+        Volver al panel
+      </button>
+      <div className="incident-screen-heading">
+        <h2>Mis incidencias</h2>
+        <p>Consulta y sigue las incidencias que has comunicado a la presidencia.</p>
+      </div>
+      <button className="incident-button" onClick={onCreate}>
+        Comunicar incidencia
+      </button>
+      {loading ? (
+        <p role="status">Cargando incidencias…</p>
+      ) : error ? (
+        <div role="alert">
+          <p>No se han podido cargar tus incidencias.</p>
+          <button
+            type="button"
+            onClick={() => {
+              setLoading(true);
+              setRevision((value) => value + 1);
+            }}
+          >
+            Reintentar listado
+          </button>
+        </div>
+      ) : items.length ? (
+        <div className="incident-cards">
+          {items.map((item) => (
+            <IncidentCard key={item.id} item={item} onOpen={onOpen} />
+          ))}
+        </div>
+      ) : (
+        <p>Todavía no has comunicado ninguna incidencia.</p>
+      )}
+    </>
+  );
+}
+
+export default function Incidents({ api, user }) {
   const [view, setView] = useState('closed');
-  const [created, setCreated] = useState(null);
+  const [selected, setSelected] = useState(null);
+  const [createdId, setCreatedId] = useState(null);
+  const president = user?.role === 'president';
+  const back = () => setView(president ? 'closed' : 'list');
 
   async function submitIncident({ title, description, category, photo }) {
     const body = new FormData();
@@ -13,17 +84,20 @@ export default function Incidents({ api }) {
     body.append('category', category);
     if (photo) body.append('image', photo);
     const result = await api('/api/tickets', { method: 'POST', body });
-    setCreated(result.ticket);
-    setView('created');
+    const id = result?.ticket?.id ?? result?.ticket?._id;
+    if (!id) throw new Error('No se ha podido confirmar la incidencia.');
+    setSelected({ ...result.ticket, id });
+    setCreatedId(id);
+    setView('detail');
   }
 
   if (view === 'closed') {
     return (
       <section className="card">
-        <h2>Mis incidencias</h2>
+        <h2>{president ? 'Comunicar incidencia' : 'Mis incidencias'}</h2>
         <p>Comunica y consulta las incidencias de tu comunidad.</p>
-        <button className="incident-button" onClick={() => setView('list')}>
-          Ver mis incidencias
+        <button className="incident-button" onClick={() => setView(president ? 'form' : 'list')}>
+          {president ? 'Comunicar incidencia' : 'Ver mis incidencias'}
         </button>
       </section>
     );
@@ -32,50 +106,41 @@ export default function Incidents({ api }) {
   return (
     <section className="incident-preview" aria-label="Incidencias">
       {view === 'list' && (
-        <>
-          <button className="incident-text-link" onClick={() => setView('closed')}>
-            Volver al panel
-          </button>
-          <div className="incident-screen-heading">
-            <h2>Mis incidencias</h2>
-            <p>Consulta y sigue las incidencias que has comunicado a la presidencia.</p>
-          </div>
-          <button className="incident-button" onClick={() => setView('form')}>
-            Comunicar incidencia
-          </button>
-          <div className="incident-preview-callout">
-            <h2>Consulta de incidencias pendiente</h2>
-            <p>El listado estará disponible cuando se incorpore el servicio de consulta.</p>
-          </div>
-        </>
+        <IncidentList
+          api={api}
+          onBack={() => setView('closed')}
+          onCreate={() => setView('form')}
+          onOpen={(item) => {
+            setSelected(item);
+            setCreatedId(null);
+            setView('detail');
+          }}
+        />
       )}
-      {view === 'form' && (
-        <IncidentForm onSubmit={submitIncident} onCancel={() => setView('list')} />
-      )}
-      {view === 'created' && created && (
+      {view === 'form' && <IncidentForm onSubmit={submitIncident} onCancel={back} />}
+      {view === 'detail' && selected && (
         <>
-          <button className="incident-text-link" onClick={() => setView('list')}>
-            Mis incidencias
+          <button className="incident-text-link" onClick={back}>
+            {president ? 'Volver al panel' : 'Mis incidencias'}
           </button>
-          <p className="incident-success-banner" role="status">
-            Incidencia enviada correctamente.
-          </p>
+          {createdId === selected.id && (
+            <p className="incident-success-banner" role="status">
+              Incidencia enviada correctamente.
+            </p>
+          )}
           <div className="incident-screen-heading">
-            <h2>{created.title}</h2>
+            <h2>{selected.title}</h2>
           </div>
           <section className="incident-detail-card">
             <h2>Estado de la incidencia</h2>
-            <span className="incident-status incident-status--pending">Pendiente</span>
-            <p>La incidencia está pendiente de gestión por parte de la presidencia.</p>
+            <IncidentStatus status={selected.status} />
+            {selected.category && <p>{categoryLabels[selected.category] || selected.category}</p>}
           </section>
           <section className="incident-detail-section">
             <h2>Descripción</h2>
-            <p>{created.description}</p>
+            <p>{selected.description}</p>
           </section>
-          <section className="incident-conversation-card">
-            <h2>Conversación con presidencia</h2>
-            <p>La conversación estará disponible cuando se incorpore su servicio.</p>
-          </section>
+          <IncidentConversation api={api} incident={selected} user={user} />
         </>
       )}
     </section>

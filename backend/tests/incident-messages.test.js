@@ -102,6 +102,25 @@ describe('POST /api/incidents/:id/messages', () => {
     expect(res.status).toBe(403);
   });
 
+  it('confirma la presidencia con la comunidad, aunque otro usuario tenga ese rol', async () => {
+    await User.updateOne({ _id: neighbour.id }, { role: 'president' });
+    expect((await sendMessage(neighbour, ticket.id, { body: 'No autorizado' })).status).toBe(403);
+    await session(neighbour).get(`/api/incidents/${ticket.id}/messages`).expect(403);
+    expect((await Ticket.findById(ticket.id)).messages).toHaveLength(0);
+  });
+
+  it('rechaza la lectura y el envío si el autor ya no está validado', async () => {
+    await User.updateOne({ _id: author.id }, { membershipStatus: 'pending' });
+    expect((await sendMessage(author, ticket.id, { body: 'No autorizado' })).status).toBe(403);
+    await session(author).get(`/api/incidents/${ticket.id}`).expect(403);
+  });
+
+  it('rechaza los mensajes y la lectura de una comunidad archivada', async () => {
+    await Community.updateOne({ _id: community.id }, { archivedAt: new Date() });
+    expect((await sendMessage(president, ticket.id, { body: 'No autorizado' })).status).toBe(403);
+    await session(author).get(`/api/incidents/${ticket.id}/messages`).expect(403);
+  });
+
   it('exige sesión (401)', async () => {
     const agent = request.agent(app);
     const { body: csrf } = await agent.get('/api/auth/csrf');

@@ -423,7 +423,7 @@ export default function App() {
               <>
                 {!DEMO && <MembershipRequests api={api} communityId={user.communityId} />}
                 <Invitations communityId={user.communityId} />
-                {!DEMO && <PresidentIncidents api={api} />}
+                {!DEMO && <PresidentIncidents key={user.id} api={api} user={user} />}
               </>
             ) : user.membershipStatus === 'pending' ? (
               <section className="card">
@@ -445,7 +445,7 @@ export default function App() {
               </section>
             )}
             {user.communityId && user.membershipStatus === 'validated' && !DEMO && (
-              <Incidents api={api} />
+              <Incidents key={user.id} api={api} user={user} />
             )}
           </>
         ) : (

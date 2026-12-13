@@ -28,7 +28,7 @@ it('muestra mensajes de ambos roles, sus fechas y los nuevos mensajes recibidos'
     <IncidentChat incident={incident} currentUserId="resident" messages={[residentMessage]} />,
   );
   expect(screen.getByText('Tú')).toBeTruthy();
-  expect(screen.getByText('No funciona la luz').closest('article').className).toContain('mine');
+  expect(screen.getByText('No funciona la luz').closest('article').className).toContain('resident');
   expect(
     screen.getByText('No funciona la luz').closest('article').querySelector('time').dateTime,
   ).toBe('2026-12-02T10:30:00.000Z');
@@ -40,7 +40,7 @@ it('muestra mensajes de ambos roles, sus fechas y los nuevos mensajes recibidos'
     />,
   );
   expect(screen.getByText('Presidencia')).toBeTruthy();
-  expect(screen.getByText('Lo revisaremos').closest('article').className).toContain('other');
+  expect(screen.getByText('Lo revisaremos').closest('article').className).toContain('president');
 });
 
 it('presenta la conversación desde presidencia según su diseño', () => {
@@ -63,8 +63,9 @@ it('presenta la conversación desde presidencia según su diseño', () => {
   ).toBeTruthy();
   expect(screen.getByText('Tú · Presidencia')).toBeTruthy();
   expect(screen.getByText('Vecino')).toBeTruthy();
-  expect(screen.getByText('Lo revisaremos').closest('article').className).toContain('mine');
-  expect(screen.getByText('No funciona la luz').closest('article').className).toContain('other');
+  expect(screen.getByText('Lo revisaremos').closest('article').className).toContain('president');
+  expect(screen.getByText('Lo revisaremos').closest('li').className).toContain('mine');
+  expect(screen.getByText('No funciona la luz').closest('article').className).toContain('resident');
 });
 
 it('desplaza la conversación al último mensaje al recibir y al enviar', async () => {
@@ -153,4 +154,29 @@ it('limpia el estado al abrir otra incidencia', async () => {
     />,
   );
   expect(screen.getByLabelText('Escribir mensaje').value).toBe('');
+});
+
+it('no mueve el historial al refrescar si no ha llegado ningún mensaje nuevo', () => {
+  vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(1200);
+  const { rerender } = render(<IncidentChat incident={incident} messages={[residentMessage]} />);
+  const history = screen.getByRole('log');
+  history.scrollTop = 100;
+  rerender(<IncidentChat incident={incident} messages={[{ ...residentMessage }]} />);
+  expect(history.scrollTop).toBe(100);
+});
+
+it('impide enviar texto vacío o demasiado largo y conserva el borrador si el hilo está lleno', async () => {
+  const onSend = vi.fn().mockRejectedValue(Object.assign(new Error('Límite'), { status: 409 }));
+  render(<IncidentChat incident={incident} onSend={onSend} />);
+  const input = screen.getByLabelText('Escribir mensaje');
+  expect(input.maxLength).toBe(1000);
+  fireEvent.change(input, { target: { value: '   ' } });
+  fireEvent.submit(input.closest('form'));
+  fireEvent.change(input, { target: { value: 'x'.repeat(1001) } });
+  fireEvent.submit(input.closest('form'));
+  expect(onSend).not.toHaveBeenCalled();
+  fireEvent.change(input, { target: { value: 'Mensaje pendiente' } });
+  fireEvent.submit(input.closest('form'));
+  expect((await screen.findByRole('alert')).textContent).toContain('máximo de mensajes');
+  expect(input.value).toBe('Mensaje pendiente');
 });

@@ -101,7 +101,12 @@ it.each([false, true])(
           ok: true,
           status: 201,
           json: async () => ({
-            ticket: { title: 'Cerradura rota', description: 'La puerta no se abre' },
+            ticket: {
+              id: 'ticket-1',
+              title: 'Cerradura rota',
+              description: 'La puerta no se abre',
+              status: 'pendiente',
+            },
           }),
         };
       }

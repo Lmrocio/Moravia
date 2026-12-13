@@ -1,10 +1,12 @@
 @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@700&family=Open+Sans:wght@400;700&display=swap');
 
 .incident-chat {
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 16px;
   width: 100%;
+  min-width: 0;
   padding: 16px;
   border-radius: 12px;
   background: #faf5fe;
@@ -84,10 +86,11 @@
   border-radius: 12px;
   overflow-wrap: anywhere;
 }
-.incident-message--other {
+.incident-message--resident {
   background: #faf9fc;
+  border: 1px solid #d6d1dc;
 }
-.incident-message--mine {
+.incident-message--president {
   background: #f1e3fc;
 }
 .incident-message strong {
@@ -162,6 +165,24 @@
 }
 .incident-chat-unavailable {
   font-size: 13px;
+}
+.incident-chat-count {
+  color: #655d70;
+  font-size: 12px;
+  text-align: right;
+}
+@media (min-width: 768px) {
+  .incident-chat {
+    padding: 24px;
+  }
+  .incident-message {
+    width: fit-content;
+    max-width: min(75%, 560px);
+  }
+  .incident-chat-form button {
+    align-self: flex-end;
+    min-width: 140px;
+  }
 }
 .incident-chat :focus-visible {
   outline: 3px solid #e37623;

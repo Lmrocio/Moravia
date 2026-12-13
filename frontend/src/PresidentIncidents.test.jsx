@@ -29,6 +29,7 @@ it('filtra, actualiza el estado y amplía una fotografía', async () => {
   const api = vi.fn(async (path, options) => {
     if (path === '/api/incidents') return { incidents };
     if (path.endsWith('/image')) return { url: 'https://example.test/photo' };
+    if (path.endsWith('/messages')) return { messages: [] };
     if (options?.method === 'PATCH') return { id: '1', status: options.body.status };
   });
   render(<PresidentIncidents api={api} />);
@@ -89,4 +90,30 @@ it('no permite editar una incidencia resuelta', async () => {
   const api = vi.fn(async () => ({ incidents: [incidents[1]] }));
   render(<PresidentIncidents api={api} />);
   expect((await screen.findByLabelText('Cambiar estado de Luz')).disabled).toBe(true);
+});
+
+it('integra el chat privado y permite responder como presidencia desde el detalle', async () => {
+  const api = vi.fn(async (path, options) => {
+    if (path === '/api/incidents') return { incidents: [incidents[1]] };
+    if (options?.method === 'POST')
+      return {
+        message: {
+          id: 'm1',
+          senderId: 'president',
+          senderRole: 'president',
+          body: options.body.body,
+          createdAt: '2026-12-13T12:00:00Z',
+        },
+      };
+    return { messages: [] };
+  });
+  render(<PresidentIncidents api={api} user={{ id: 'president', role: 'president' }} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Luz' }));
+  await waitFor(() => expect(screen.getByLabelText('Escribir mensaje').disabled).toBe(false));
+  fireEvent.change(screen.getByLabelText('Escribir mensaje'), {
+    target: { value: 'Está reparada' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+  expect(await screen.findByText('Está reparada')).toBeTruthy();
+  expect(screen.getByText('Tú · Presidencia')).toBeTruthy();
 });
