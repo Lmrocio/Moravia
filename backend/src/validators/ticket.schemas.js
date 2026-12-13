@@ -15,3 +15,13 @@ export const createTicketSchema = z.object({
     .max(2000, { error: 'La descripción no puede superar los 2000 caracteres' }),
   category: z.enum(TICKET_CATEGORIES, { error: 'La categoría no es válida' }),
 });
+// Mensaje del chat privado de una incidencia.
+export const sendMessageSchema = z
+  .object({
+    body: z
+      .string({ error: 'El mensaje es obligatorio' })
+      .trim()
+      .min(1, { error: 'El mensaje no puede estar vacío' })
+      .max(1000, { error: 'El mensaje no puede superar los 1000 caracteres' }),
+  })
+  .strict();
