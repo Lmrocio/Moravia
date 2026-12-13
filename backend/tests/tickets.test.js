@@ -139,6 +139,14 @@ describe('POST /api/tickets', () => {
     await postTicket(president).send(ticketData).expect(201);
   });
 
+  it('admite la categoría de cerrajería', async () => {
+    const { resident } = await communityWithResident();
+    const res = await postTicket(resident)
+      .send({ ...ticketData, category: 'cerrajeria' })
+      .expect(201);
+    expect(res.body.ticket.category).toBe('cerrajeria');
+  });
+
   it('ignora el estado y la comunidad que envíe el cliente', async () => {
     const { resident, community } = await communityWithResident();
     const res = await postTicket(resident)
