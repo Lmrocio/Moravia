@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { QRCodeCanvas } from 'qrcode.react';
+import CommunityNotices from './CommunityNotices.jsx';
 import PresidentIncidents from './PresidentIncidents.jsx';
 import { demoApi } from './demo.js';
 import Incidents from './Incidents.jsx';
@@ -445,7 +446,10 @@ export default function App() {
               </section>
             )}
             {user.communityId && user.membershipStatus === 'validated' && !DEMO && (
-              <Incidents api={api} />
+              <>
+                <Incidents api={api} />
+                <CommunityNotices api={api} user={user} />
+              </>
             )}
           </>
         ) : (
