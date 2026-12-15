@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import IncidentConversation from './IncidentConversation.jsx';
 import {
   IncidentCard,
   IncidentFilters,
@@ -87,7 +88,7 @@ function PhotoDialog({ image, api, onClose }) {
   );
 }
 
-export default function PresidentIncidents({ api }) {
+export default function PresidentIncidents({ api, user }) {
   const [items, setItems] = useState([]);
   const [status, setStatus] = useState('todas');
   const [category, setCategory] = useState('todas');
@@ -231,6 +232,7 @@ export default function PresidentIncidents({ api }) {
           {selected.hasImage && (
             <Photo id={selected.id} title={selected.title} api={api} onOpen={setImage} />
           )}
+          <IncidentConversation api={api} incident={selected} user={user} />
         </>
       ) : !error || items.length > 0 ? (
         <>

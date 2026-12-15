@@ -80,12 +80,17 @@ function toMessageJSON(message) {
 
 // Solo participan en el chat el autor de la incidencia y el presidente de su comunidad.
 // Devuelve el papel con el que participa el usuario, o null si no puede participar.
-function participantRole(user, ticket) {
-  const isPresident =
-    user.role === ROLES.PRESIDENT &&
-    user.membershipStatus === MEMBERSHIP_STATUS.VALIDATED &&
-    Boolean(user.communityId?.equals(ticket.communityId));
-  if (isPresident) return ROLES.PRESIDENT;
+async function participantRole(user, ticket) {
+  if (
+    user.membershipStatus !== MEMBERSHIP_STATUS.VALIDATED ||
+    !user.communityId?.equals(ticket.communityId)
+  )
+    return null;
+  const community = await Community.findOne({ _id: ticket.communityId, archivedAt: null })
+    .select('presidentId')
+    .lean();
+  if (!community) return null;
+  if (community.presidentId.equals(user._id)) return ROLES.PRESIDENT;
   if (ticket.authorId.equals(user._id)) return ROLES.RESIDENT;
   return null;
 }
@@ -95,7 +100,7 @@ async function findTicketForParticipant(req, fields) {
   if (!mongoose.isValidObjectId(req.params.id)) throw new AppError(404, 'Incidencia no encontrada');
   const ticket = await Ticket.findById(req.params.id).select(fields).lean();
   if (!ticket) throw new AppError(404, 'Incidencia no encontrada');
-  const role = participantRole(req.user, ticket);
+  const role = await participantRole(req.user, ticket);
   if (!role) throw new AppError(403, 'Solo el autor y la presidencia pueden ver este chat');
   return { ticket, role };
 }

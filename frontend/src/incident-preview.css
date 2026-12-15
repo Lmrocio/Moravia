@@ -297,64 +297,6 @@
   border: 0;
   background: transparent;
 }
-.incident-chat-private {
-  padding: 16px;
-  border-radius: 12px;
-  color: #4c0f73;
-  background: #f1e3fc;
-  font-size: 13px;
-}
-.incident-chat-bubble {
-  display: grid;
-  gap: 8px;
-  width: 80%;
-  padding: 14px;
-  border-radius: 12px;
-  background: #faf9fc;
-}
-.incident-chat-bubble--mine {
-  align-self: flex-end;
-  background: #f1e3fc;
-}
-.incident-chat-bubble strong {
-  color: #4c0f73;
-  font:
-    700 12px 'Open Sans',
-    sans-serif;
-}
-.incident-chat-bubble small {
-  font-size: 11px;
-}
-.incident-chat-form {
-  display: grid;
-  gap: 8px;
-}
-.incident-chat-form label {
-  display: grid;
-  gap: 6px;
-  color: #210433;
-  font:
-    700 13px 'Open Sans',
-    sans-serif;
-}
-.incident-chat-form textarea {
-  width: 100%;
-  resize: vertical;
-  padding: 14px 16px;
-  border: 1px solid #d6d1dc;
-  border-radius: 12px;
-  color: #352f3d;
-  background: #faf9fc;
-  font:
-    14px 'Open Sans',
-    sans-serif;
-}
-.incident-chat-info {
-  padding: 14px;
-  border-radius: 8px;
-  color: #1d4ed8;
-  background: #eef4ff;
-}
 .incident-category-examples {
   display: grid;
   margin-top: -12px;
